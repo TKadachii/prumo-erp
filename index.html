@@ -457,7 +457,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 283;
+        const APP_BUILD_VERSION = 284;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -6288,7 +6288,7 @@
                     ? filtrarProdutos(products, q)
                     : products.filter(p => configCodes.has(String(p.code)) || palavrasConfig.has(String(p.code)));
                 // Marcados primeiro; entre eles, os que entram HOJE (têm estoque) na frente.
-                return base.filter(p => !lnSet.has(String(p.code)))
+                return base.filter(p => !lnSet.has(String(p.code)) && !produtoForaTabelaHoje(p))
                     .sort((a, b) => Number(configCodes.has(String(b.code))) - Number(configCodes.has(String(a.code)))
                         || Number(produtoServeParaOferta(b)) - Number(produtoServeParaOferta(a))
                         || (vendasPorProduto[String(b.code)] || 0) - (vendasPorProduto[String(a.code)] || 0))
@@ -6318,7 +6318,9 @@
                 if (search.trim()) lista = filtrarProdutos(products, search);
                 else if (selectedCodes.size > 0) lista = products.filter(p => selectedCodes.has(String(p.code)));
                 else return [];
-                return lista.filter(p => !lnSet.has(String(p.code)))
+                // v2.67.2 (pedido do Bruno 30/11): item fora da tabela de hoje não aparece aqui — tem estoque
+                // no SPAmov mas não tem preço hoje, então não dá pra ofertar.
+                return lista.filter(p => !lnSet.has(String(p.code)) && !produtoForaTabelaHoje(p))
                     .sort((a, b) => (vendasPorProduto[String(b.code)] || 0) - (vendasPorProduto[String(a.code)] || 0) || String(a.name).localeCompare(String(b.name), 'pt-BR'));
             }, [products, search, selectedCodes, listaNegra, vendasPorProduto]);
 
@@ -9747,6 +9749,9 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.67.2', data: '30/11/2026', areas: ['site', 'app'], itens: [
+                '🙈 Ofertas: itens FORA DA TABELA DE HOJE não aparecem mais na busca nem na escolha de itens do perfil (têm estoque no SPAmov, mas sem preço hoje não dá pra ofertar)',
+            ] },
             { versao: '2.67.1', data: '27/11/2026', areas: ['site', 'app'], itens: [
                 '🏆 A ficha do produto virou OFERTA DO DIA de um item só: igual ao panfleto Destaque do Dia, com foto grande, nome, embalagem/peso, preço na faixa preta e seu contato (botão "🏆 Oferta do dia" no detalhe do produto)',
             ] },

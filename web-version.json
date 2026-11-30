@@ -1,8 +1,8 @@
 {
-    "version":  283,
-    "versao":  "2.67.1",
-    "data":  "27/11/2026",
+    "version":  284,
+    "versao":  "2.67.2",
+    "data":  "30/11/2026",
     "itens":  [
-                  "🏆 A ficha do produto virou OFERTA DO DIA de um item só: igual ao panfleto Destaque do Dia, com foto grande, nome, embalagem/peso, preço na faixa preta e seu contato (botão \"🏆 Oferta do dia\" no detalhe do produto)"
+                  "🙈 Ofertas: itens FORA DA TABELA DE HOJE não aparecem mais na busca nem na escolha de itens do perfil (têm estoque no SPAmov, mas sem preço hoje não dá pra ofertar)"
               ]
 }

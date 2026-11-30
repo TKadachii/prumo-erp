@@ -1137,6 +1137,9 @@ Pedido: cliente pergunta "como é essa mussarela?" → abrir o item e ter o que 
 ## 🏆 v2.67.1 (27/11/2026) — Ficha virou Oferta do Dia de 1 item
 - O Bruno não quer 'FICHA DO PRODUTO': gerarFichaProduto agora desenha 'OFERTA DO / DIA' (Anton), foto grande (até 3), selo 'OFERTA DO DIA' + selos Friganso/corte, nome, linha 'MARCA · EMBALAGEM · PESO · CONSERVAÇÃO', faixa preta de preço/representante, rodapé da empresa. Sem cartões e sem descrição (info.descricao não é mais desenhada; continua no texto do Zap). Botão '🏆 Oferta do dia', arquivo oferta-do-dia-{code}.png.
 
+## 🙈 v2.67.2 (30/11/2026) — Ofertas sem itens fora da tabela
+- O Bruno estranhou item com Disponível (estoque SPAmov) marcado 'Fora da tabela de hoje' (ex. 24037: ativo:false na tabela distribuída de 30/11 11:35). Não é bug: estoque e tabela vêm de fontes diferentes. Pedido: esconder. iltered e configResultados da tela de Ofertas agora tiram produtoForaTabelaHoje.
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores
