@@ -457,7 +457,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 287;
+        const APP_BUILD_VERSION = 288;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -9753,6 +9753,10 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.70.0', data: '30/11/2026', areas: ['site', 'app'], itens: [
+                '📇 Contatos das artes agora são POR CONTA: cada vendedor cadastra o próprio nome e telefone em "📇 Meus contatos" (Cardápio) e as artes dele (Destaque, Oferta do Dia, Catálogo, Comparar) saem com os dados dele',
+                'Quem ainda não cadastrou sai com "Faça seu pedido com seu vendedor Friganso" — ninguém mais sai com o contato de outra pessoa',
+            ] },
             { versao: '2.69.0', data: '30/11/2026', areas: ['site', 'app'], itens: [
                 '🏆 "Mudanças nesta tabela": o botão virou "Destaque do Dia" — abre o panfleto já com os itens que mudaram marcados (até 8: primeiro os que mais baixaram, depois os novos). Sem estoque, palete e fora da tabela ficam de fora',
             ] },
@@ -10965,7 +10969,7 @@
             const footerY = H - FOOTER_H;
             ctx.fillStyle = PRUMO_RED; ctx.fillRect(0, footerY, W, FOOTER_H);
             ctx.fillStyle = '#fff'; ctx.font = 'bold 15px system-ui, sans-serif'; ctx.textAlign = 'left';
-            const linhaContatos = (contatos && contatos.length ? contatos : []).map(c => `${c.icone} ${c.texto}`).join('   ');
+            const linhaContatos = (contatos && contatos.length ? contatos : []).map(c => `${c.icone} ${c.texto}`).join('   ') || '🤝 Faça seu pedido com seu vendedor Friganso';
             quebrarTexto(ctx, linhaContatos, PAD, footerY + 32, W - PAD * 2, 22, 3);
 
             return canvas;
@@ -11814,6 +11818,7 @@
                                 </div>
                                 <label className="flex items-center gap-2 text-xs text-slate-200 mt-3"><input type="checkbox" checked={aVista} onChange={e => { setAVista(e.target.checked); setImagem(null); }} className="accent-emerald-500" /> Usar preço à vista (−3%) em vez do preço de tabela</label>
                                 <label className="flex items-center gap-2 text-xs text-slate-200 mt-2"><input type="checkbox" checked={semContatos} onChange={e => { setSemContatos(e.target.checked); setImagem(null); }} className="accent-emerald-500" /> Sem meus contatos (pra outro vendedor da Friganso usar)</label>
+                                {!semContatos && !(catalogoContatos || []).length && <p className="text-[11px] text-amber-300 mt-1">📇 Você ainda não cadastrou seu nome e telefone — o panfleto vai sair com "seu vendedor Friganso". Cadastre em 📇 Meus contatos, no Cardápio.</p>}
                                 <button onClick={gerar} disabled={gerando || !escolhidos.length} className="w-full mt-3 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-black">{gerando ? 'Montando...' : '🖼️ Gerar panfleto'}</button>
                                 {imagem && <div className="mt-3">
                                     <img src={imagem} alt="Destaque do Dia" className="w-full rounded-xl border border-slate-700" />
@@ -12571,7 +12576,8 @@
         const CardapioScreen = ({ products, produtoFotos, showMessage, catalogoContatos, salvarCatalogoContatos, usuario }) => {
             const [editandoRodape, setEditandoRodape] = useState(false);
             const [rodapeRascunho, setRodapeRascunho] = useState(catalogoContatos || []);
-            useEffect(() => { if (!editandoRodape) setRodapeRascunho(catalogoContatos || []); }, [catalogoContatos, editandoRodape]);
+            // sem contatos ainda: já sugere o nome da conta + uma linha pro telefone
+            useEffect(() => { if (!editandoRodape) setRodapeRascunho((catalogoContatos && catalogoContatos.length) ? catalogoContatos : [{ icone: '📘', texto: (usuario && usuario.name) || '' }, { icone: '📞', texto: '' }]); }, [catalogoContatos, editandoRodape]);
             const [busca, setBusca] = useState('');
             const [enviando, setEnviando] = useState({}); // { [code]: true } enquanto sobe a foto
             const [crop, setCrop] = useState(null); // { code, file } enquanto o modal de recorte está aberto
@@ -12704,7 +12710,7 @@
                 const limpo = rodapeRascunho.map(c => ({ icone: (c.icone || '').trim() || '📌', texto: (c.texto || '').trim() })).filter(c => c.texto);
                 await salvarCatalogoContatos(limpo);
                 setEditandoRodape(false);
-                showMessage('Rodapé atualizado!', 'success');
+                showMessage('Seus contatos foram salvos! 📇', 'success');
             };
 
             // Só ESCOLHE o arquivo aqui — quem faz o recorte (arrastar/zoom, estilo WhatsApp) é o CropFotoModal.
@@ -12915,8 +12921,8 @@
                     {editandoRodape && (
                         <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 z-[999]">
                             <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md p-5 flex flex-col max-h-[85vh]">
-                                <h3 className="font-bold text-slate-800 mb-1">⚙️ Rodapé do Catálogo</h3>
-                                <p className="text-xs text-slate-400 mb-3">Aparece em todo catálogo gerado, pra qualquer conta. Muda, apaga ou adiciona linhas.</p>
+                                <h3 className="font-bold text-slate-800 mb-1">📇 Meus contatos nas artes</h3>
+                                <p className="text-xs text-slate-400 mb-3">Seu nome e telefone. Aparecem só nas artes que VOCÊ gerar (Destaque, Oferta do Dia, Catálogo, Comparar). Cada conta tem os seus.</p>
                                 <div className="space-y-2 overflow-y-auto flex-1">
                                     {rodapeRascunho.map((c, i) => (
                                         <div key={i} className="flex items-center gap-2">
@@ -12925,7 +12931,7 @@
                                             <button onClick={() => removerLinhaRodape(i)} className="h-9 w-9 flex-shrink-0 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-red-100 text-slate-400 hover:text-red-600"><div className="h-4 w-4"><IconX/></div></button>
                                         </div>
                                     ))}
-                                    {rodapeRascunho.length === 0 && <p className="text-xs text-slate-400 text-center py-3">Nenhuma linha — adicione pelo menos uma.</p>}
+                                    {rodapeRascunho.length === 0 && <p className="text-xs text-slate-400 text-center py-3">Sem contatos — suas artes vão dizer "seu vendedor Friganso".</p>}
                                 </div>
                                 <button onClick={addLinhaRodape} className="mt-2 text-sm font-bold text-rose-700 hover:text-rose-800 text-left">+ Adicionar linha</button>
                                 <div className="flex gap-3 w-full mt-4">
@@ -12967,6 +12973,7 @@
                                 {qtdPedidos > 0 && <button onClick={() => { setSoPedidos(v => !v); setModoSugestoes(false); setModoCatalogo(false); }} className={`px-4 py-2 rounded-xl font-bold text-sm transition-colors ${soPedidos ? 'bg-slate-900 text-white' : 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm'}`}>{soPedidos ? '✕ Ver todos' : '🙋 Pedidos de troca (' + qtdPedidos + ')'}</button>}
                                 {pendentesFoto.length > 0 && <button onClick={() => { setModoSugestoes(v => !v); setModoCatalogo(false); }} className={`px-4 py-2 rounded-xl font-bold text-sm transition-colors ${modoSugestoes ? 'bg-slate-900 text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'}`}>{modoSugestoes ? '✕ Fechar sugestões' : '📸 Escolher fotos (' + pendentesFoto.length + ')'}</button>}
                                 <button onClick={() => setDestaque(true)} className="px-4 py-2 rounded-xl font-bold text-sm bg-gradient-to-r from-red-700 to-red-500 text-white shadow-sm">🏆 Destaque do Dia</button>
+                                <button onClick={() => setEditandoRodape(true)} className="px-4 py-2 rounded-xl font-bold text-sm bg-slate-100 text-slate-700 hover:bg-slate-200">📇 Meus contatos{!(catalogoContatos || []).length && <span className="ml-1 text-[10px] font-black bg-amber-400 text-slate-950 rounded px-1.5 py-0.5">cadastrar</span>}</button>
                                 <button onClick={() => setComparar({ produto: null })} className="px-4 py-2 rounded-xl font-bold text-sm bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm">⚖️ Comparar marcas</button>
                                 <button onClick={() => abrirEstudio(null)} className="px-4 py-2 rounded-xl font-bold text-sm bg-gradient-to-r from-fuchsia-600 to-violet-600 text-white shadow-sm">🎨 Estúdio de artes <span className="ml-1 text-[10px] font-black bg-white/20 rounded px-1.5 py-0.5">PC</span></button>
                                 <button onClick={() => abrirArteProduto({ code: 'avulso', name: '' })} className="px-4 py-2 rounded-xl font-bold text-sm bg-gradient-to-r from-violet-600 to-cyan-600 text-white shadow-sm">✨ Nova arte avulsa</button>
@@ -12981,7 +12988,7 @@
                             <div className="mt-3 bg-rose-50 border border-rose-200 rounded-xl p-3 space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <span className="text-sm font-bold text-rose-800">{selecionados.size} produto(s) selecionado(s)</span>
-                                    <button onClick={() => setEditandoRodape(true)} className="bg-white border border-rose-200 hover:bg-rose-100 text-rose-700 px-3 py-2 rounded-lg font-bold text-xs transition-colors">⚙️ Editar rodapé</button>
+                                    <button onClick={() => setEditandoRodape(true)} className="bg-white border border-rose-200 hover:bg-rose-100 text-rose-700 px-3 py-2 rounded-lg font-bold text-xs transition-colors">📇 Meus contatos</button>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <span className="text-xs font-bold text-rose-700">Itens por imagem:</span>
@@ -16453,17 +16460,24 @@
                 { icone: '📘', texto: 'friganso' },
                 { icone: '📞', texto: '(21) 2757-5710' },
             ];
-            const [catalogoContatos, setCatalogoContatosState] = useState(CATALOGO_CONTATOS_PADRAO);
+            // 📇 v2.70.0 (pedido do Bruno 30/11): contatos das artes POR CONTA — catalogo_config.porUsuario[id do usuário].
+            // Antes era um só (catalogo_config.contatos) e outra conta saía com o nome/telefone do Bruno.
+            // Quem ainda não cadastrou fica sem contato e as artes dizem "seu vendedor Friganso".
+            const [catalogoContatos, setCatalogoContatosState] = useState([]);
+            const idContatos = user ? String(user.id || user.code || '') : '';
             useEffect(() => {
+                if (!idContatos) { setCatalogoContatosState([]); return; }
                 const unsub = db.collection('system_data').doc('catalogo_config').onSnapshot(d => {
-                    const c = d && d.exists && d.data() && d.data().contatos;
-                    setCatalogoContatosState(Array.isArray(c) && c.length ? c : CATALOGO_CONTATOS_PADRAO);
+                    const m = (d && d.exists && d.data() && d.data().porUsuario) || {};
+                    const c = m[idContatos];
+                    setCatalogoContatosState(Array.isArray(c) ? c : []);
                 }, () => {});
                 return () => unsub();
-            }, []);
+            }, [idContatos]);
             const salvarCatalogoContatos = async (contatos) => {
-                try { await db.collection('system_data').doc('catalogo_config').set({ contatos }, { merge: true }); }
-                catch (e) { showMessage('Erro ao salvar o rodapé.', 'error'); }
+                if (!idContatos) { showMessage('Entre na sua conta pra salvar seus contatos.', 'error'); return; }
+                try { await db.collection('system_data').doc('catalogo_config').set({ porUsuario: { [idContatos]: contatos } }, { merge: true }); }
+                catch (e) { showMessage('Erro ao salvar seus contatos.', 'error'); }
             };
 
             // 🧾 O histórico de compras NÃO carrega mais no boot (era pesado).

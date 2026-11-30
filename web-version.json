@@ -1,8 +1,9 @@
 {
-    "version":  287,
-    "versao":  "2.69.0",
+    "version":  288,
+    "versao":  "2.70.0",
     "data":  "30/11/2026",
     "itens":  [
-                  "🏆 \"Mudanças nesta tabela\": o botão virou \"Destaque do Dia\" — abre o panfleto já com os itens que mudaram marcados (até 8: primeiro os que mais baixaram, depois os novos). Sem estoque, palete e fora da tabela ficam de fora"
+                  "📇 Contatos das artes agora são POR CONTA: cada vendedor cadastra o próprio nome e telefone em \"📇 Meus contatos\" (Cardápio) e as artes dele (Destaque, Oferta do Dia, Catálogo, Comparar) saem com os dados dele",
+                  "Quem ainda não cadastrou sai com \"Faça seu pedido com seu vendedor Friganso\" — ninguém mais sai com o contato de outra pessoa"
               ]
 }
