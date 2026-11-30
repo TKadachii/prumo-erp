@@ -1146,6 +1146,9 @@ Pedido: cliente pergunta "como é essa mussarela?" → abrir o item e ter o que 
 ## 🙋 v2.68.1 (30/11/2026) — Oferta do Dia (1 item) sem contatos
 - ProdutoDetalheModal: semContatos (checkbox abaixo de 'Mostrar o preço de hoje') manda contatos [] pro gerarFichaProduto; faixa preta mostra 'PEÇA COM SEU VENDEDOR FRIGANSO' (com preço) ou 'Faça seu pedido com seu vendedor Friganso' (sem preço).
 
+## 🏆 v2.69.0 (30/11/2026) — Mudanças → Destaque do Dia
+- azerCatalogoMudancas agora manda {codigos (até 8), total, semEstoque, destaque:true}: ordem = baixaram (maior % primeiro), novos, subiram; tira sem estoque, palete/indústria e fora da tabela. CardapioScreen abre destaque direto (não o Montar Catálogo) e passa iniciais pro DestaqueSemanaModal; aviso 'Marquei 8 de N' quando passa de 8. Botão renomeado '🏆 Destaque do Dia'.
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores

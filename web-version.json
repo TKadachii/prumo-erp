@@ -1,8 +1,8 @@
 {
-    "version":  286,
-    "versao":  "2.68.1",
+    "version":  287,
+    "versao":  "2.69.0",
     "data":  "30/11/2026",
     "itens":  [
-                  "🙋 Oferta do Dia (um item): também ganhou a opção \"Sem meus contatos\" — sai \"Peça com seu vendedor Friganso\" no lugar do seu nome e telefone"
+                  "🏆 \"Mudanças nesta tabela\": o botão virou \"Destaque do Dia\" — abre o panfleto já com os itens que mudaram marcados (até 8: primeiro os que mais baixaram, depois os novos). Sem estoque, palete e fora da tabela ficam de fora"
               ]
 }
