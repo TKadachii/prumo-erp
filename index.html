@@ -457,7 +457,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 285;
+        const APP_BUILD_VERSION = 286;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -9749,6 +9749,9 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.68.1', data: '30/11/2026', areas: ['site', 'app'], itens: [
+                '🙋 Oferta do Dia (um item): também ganhou a opção "Sem meus contatos" — sai "Peça com seu vendedor Friganso" no lugar do seu nome e telefone',
+            ] },
             { versao: '2.68.0', data: '30/11/2026', areas: ['site', 'app'], itens: [
                 '🙋 Destaque do Dia: nova opção "Sem meus contatos" — o panfleto sai sem seu nome e telefone ("Faça seu pedido com seu vendedor Friganso"), pra qualquer vendedor da Friganso poder repassar',
             ] },
@@ -11420,11 +11423,17 @@
                     ctx.fillStyle = '#facc15'; ctx.font = fonte(900, 20); ctx.fillText('CONSULTE SEU', rx, bY + 44); ctx.fillText('REPRESENTANTE', rx, bY + 68);
                     ctx.fillStyle = '#ffffff'; ctx.font = fonte(800, 19); ctt.forEach((t, k) => ctx.fillText(t.slice(0, 26), rx, bY + 102 + k * 26));
                     ctx.textAlign = 'left';
+                } else {
+                    // sem contatos (opção "Sem meus contatos"): chamada genérica pro vendedor Friganso
+                    const rx = PX + PW - 30; ctx.textAlign = 'right';
+                    ctx.fillStyle = '#facc15'; ctx.font = fonte(900, 20); ctx.fillText('PEÇA COM SEU', rx, bY + 66); ctx.fillText('VENDEDOR', rx, bY + 90);
+                    ctx.fillStyle = '#ffffff'; ctx.font = fonte(800, 20); ctx.fillText('FRIGANSO', rx, bY + 114);
+                    ctx.textAlign = 'left';
                 }
             } else {
                 ctx.textAlign = 'center';
                 ctx.fillStyle = '#facc15'; ctx.font = fonte(900, 30); ctx.fillText('CONSULTE SEU REPRESENTANTE', W / 2, bY + 56);
-                ctx.fillStyle = '#ffffff'; ctx.font = fonte(800, 24); ctx.fillText(ctt.join('     ') || 'Peça já o seu!', W / 2, bY + 100);
+                ctx.fillStyle = '#ffffff'; ctx.font = fonte(800, 24); ctx.fillText(ctt.join('     ') || 'Faça seu pedido com seu vendedor Friganso', W / 2, bY + 100);
                 ctx.fillStyle = '#94a3b8'; ctx.font = fonte(600, 16); ctx.fillText('Consulte preço e disponibilidade', W / 2, bY + 132);
                 ctx.textAlign = 'left';
             }
@@ -11852,6 +11861,7 @@
             const [ativa, setAtiva] = useState('capa');                // foto grande mostrada
             const [marcadas, setMarcadas] = useState(new Set(['capa'])); // vão pra ficha
             const [comPreco, setComPreco] = useState(true);
+            const [semContatos, setSemContatos] = useState(false); // v2.68.1: oferta sem nome/telefone do vendedor
             const [ficha, setFicha] = useState(null);                  // dataURL da ficha gerada
             const [gerando, setGerando] = useState(false);
             useEffect(() => {
@@ -11888,7 +11898,7 @@
             const gerarFicha = async () => {
                 const srcs = fotosLista.filter(f => marcadas.has(f.id)).map(f => f.src);
                 setGerando(true);
-                try { const cv = await gerarFichaProduto({ produto: p, fotos: srcs, info, mostrarPreco: comPreco, contatos: catalogoContatos }); setFicha(cv.toDataURL('image/png')); }
+                try { const cv = await gerarFichaProduto({ produto: p, fotos: srcs, info, mostrarPreco: comPreco, contatos: semContatos ? [] : catalogoContatos }); setFicha(cv.toDataURL('image/png')); }
                 catch (e) { showMessage('Não consegui montar a oferta.', 'error'); }
                 setGerando(false);
             };
@@ -11957,6 +11967,7 @@
                                     <p className="text-xs font-black text-emerald-200">📤 Mandar pro cliente</p>
                                     <p className="text-[11px] text-emerald-200/70 mt-0.5">Marque ✓ as fotos que vão na oferta ({fotosLista.filter(f => marcadas.has(f.id)).length} marcada{fotosLista.filter(f => marcadas.has(f.id)).length === 1 ? '' : 's'}).</p>
                                     <label className="flex items-center gap-2 text-xs text-emerald-100 mt-2"><input type="checkbox" checked={comPreco} onChange={e => setComPreco(e.target.checked)} className="accent-emerald-500" /> Mostrar o preço de hoje</label>
+                                    <label className="flex items-center gap-2 text-xs text-emerald-100 mt-1"><input type="checkbox" checked={semContatos} onChange={e => setSemContatos(e.target.checked)} className="accent-emerald-500" /> Sem meus contatos (pra outro vendedor da Friganso usar)</label>
                                     <div className="grid grid-cols-2 gap-2 mt-2">
                                         <button onClick={gerarFicha} disabled={gerando} className="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-black">{gerando ? 'Montando...' : '🏆 Oferta do dia'}</button>
                                         <button onClick={copiarTextoCliente} className="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black">💬 Copiar texto</button>

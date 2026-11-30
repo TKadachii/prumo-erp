@@ -1143,6 +1143,9 @@ Pedido: cliente pergunta "como é essa mussarela?" → abrir o item e ter o que 
 ## 🙋 v2.68.0 (30/11/2026) — Destaque do Dia sem contatos
 - DestaqueSemanaModal: checkbox semContatos (abaixo do à vista) manda contatos [] pro gerarDestaqueSemana; o cartão escuro mostra 'Faça seu pedido com / seu vendedor Friganso'. Pedido do Bruno: outros vendedores da Friganso usarem a arte.
 
+## 🙋 v2.68.1 (30/11/2026) — Oferta do Dia (1 item) sem contatos
+- ProdutoDetalheModal: semContatos (checkbox abaixo de 'Mostrar o preço de hoje') manda contatos [] pro gerarFichaProduto; faixa preta mostra 'PEÇA COM SEU VENDEDOR FRIGANSO' (com preço) ou 'Faça seu pedido com seu vendedor Friganso' (sem preço).
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores
