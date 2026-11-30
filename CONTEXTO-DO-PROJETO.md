@@ -1140,6 +1140,9 @@ Pedido: cliente pergunta "como é essa mussarela?" → abrir o item e ter o que 
 ## 🙈 v2.67.2 (30/11/2026) — Ofertas sem itens fora da tabela
 - O Bruno estranhou item com Disponível (estoque SPAmov) marcado 'Fora da tabela de hoje' (ex. 24037: ativo:false na tabela distribuída de 30/11 11:35). Não é bug: estoque e tabela vêm de fontes diferentes. Pedido: esconder. iltered e configResultados da tela de Ofertas agora tiram produtoForaTabelaHoje.
 
+## 🙋 v2.68.0 (30/11/2026) — Destaque do Dia sem contatos
+- DestaqueSemanaModal: checkbox semContatos (abaixo do à vista) manda contatos [] pro gerarDestaqueSemana; o cartão escuro mostra 'Faça seu pedido com / seu vendedor Friganso'. Pedido do Bruno: outros vendedores da Friganso usarem a arte.
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores
