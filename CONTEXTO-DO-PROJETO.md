@@ -1161,6 +1161,10 @@ atal: fundo verde (#0b3d22→#15803d), enfeitesNatal (neve com semente fixa + va
 - gerarCatalogoImagem(..., paginaInfo, natal): fundo verde + enfeitesNatal, selo '🎄 OFERTAS DE NATAL', rodapé vermelho. Estado 
 atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Catálogo'. Selo e validade desceram 12px (luzinhas).
 
+## 🎄 v2.72.0 (01/12/2026) — Tema Natal do site + chave das artes
+- aplicarTema: 'natal' (classes dark + tema-natal), window.periodoNatal() = 1–25/12. 'auto' vira natal nesse período; escolher 'natal' fora dele cai pro claro/escuro. Neve + luzinhas em .natal-neve (some no Modo Lite). CSS troca as variáveis do visual.css (--cosmic-*, --accent, --surface) via html.tema-natal. Opção Natal só aparece no seletor dentro do período.
+- Artes: 	emaNatalDisponivel() = chave prumo_natal_artes != 'off' (⚙️ Configurações, por aparelho) E período; caixinhas 🎄 só aparecem e vêm marcadas nesse caso.
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores

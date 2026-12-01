@@ -184,6 +184,30 @@
         .tema-esmeralda .bg-rose-800 { background-color: #065f46 !important; }
         .tema-esmeralda .bg-rose-50, .tema-esmeralda .bg-rose-100, .tema-esmeralda .bg-rose-50\/30 { background-color: rgba(12,120,78,.32) !important; }
         .tema-esmeralda .border, .tema-esmeralda .border-slate-100, .tema-esmeralda .border-slate-200 { border-color: rgba(52,211,153,.25) !important; }
+
+        /* ===== 🎄 TEMA NATAL (verde/vermelho, neve e luzinhas) — v2.72.0. Só de 1 a 25/12 ===== */
+        .tema-natal body { background-color: #03140b !important; background-image: radial-gradient(130% 90% at 50% -10%, rgba(185,28,28,.45), rgba(3,20,11,.97) 58%) !important; background-attachment: fixed !important; }
+        .tema-natal .text-rose-800, .tema-natal .text-rose-700 { color: #fca5a5 !important; }
+        .tema-natal .text-rose-600 { color: #f87171 !important; }
+        .tema-natal .bg-rose-700 { background-color: #b91c1c !important; }
+        .tema-natal .bg-rose-800 { background-color: #991b1b !important; }
+        .tema-natal .bg-rose-50, .tema-natal .bg-rose-100, .tema-natal .bg-rose-50\/30 { background-color: rgba(21,128,61,.30) !important; }
+        .tema-natal .border, .tema-natal .border-slate-100, .tema-natal .border-slate-200 { border-color: rgba(250,204,21,.22) !important; }
+        .natal-neve { position: fixed; inset: 0; pointer-events: none; z-index: 9998; overflow: hidden; }
+        .natal-neve span { position: absolute; top: -12px; display: block; border-radius: 50%; background: #fff; opacity: .85; box-shadow: 0 0 6px rgba(255,255,255,.7); animation-name: natalCair; animation-timing-function: linear; animation-iteration-count: infinite; }
+        .natal-neve .natal-luzes { position: absolute; top: 0; left: 0; right: 0; height: 16px; border-radius: 0; box-shadow: none; opacity: 1; animation: natalPisca 1.6s steps(2) infinite;
+            background: radial-gradient(circle at 12px 9px, #facc15 0 4px, transparent 5px) 0 0/96px 16px repeat-x, radial-gradient(circle at 36px 9px, #ef4444 0 4px, transparent 5px) 0 0/96px 16px repeat-x, radial-gradient(circle at 60px 9px, #22c55e 0 4px, transparent 5px) 0 0/96px 16px repeat-x, radial-gradient(circle at 84px 9px, #38bdf8 0 4px, transparent 5px) 0 0/96px 16px repeat-x; }
+        @keyframes natalCair { 0% { transform: translateY(-12px) translateX(0); } 100% { transform: translateY(106vh) translateX(30px); } }
+        @keyframes natalPisca { 50% { filter: brightness(.5); } }
+        /* o visual.css (cósmico) pinta o fundo pelas variáveis — no Natal troca elas (html.tema-natal ganha de :root) */
+        html.tema-natal { --cosmic-bg: #03140b; --cosmic-panel: #0a1f12; --cosmic-panel-2: #0f2a18; --cosmic-line: #facc1524; --cosmic-violet: #ef4444; --cosmic-glow: linear-gradient(135deg,#f87171 0%,#dc2626 48%,#16a34a 100%); --accent: #dc2626; --accent-hover: #b91c1c; --surface: #03140b; --line: #facc1524; }
+        html.tema-natal body, html.tema-natal #root, html.tema-natal .prumo-main { background: transparent !important; }
+        html.tema-natal body { background: #03140b !important; }
+        html.tema-natal .bg-blue-600, html.tema-natal .bg-blue-500, html.tema-natal .bg-indigo-600 { background-color: #dc2626 !important; }
+        html.tema-natal .prumo-shell { background: radial-gradient(circle at 78% -12%, #b91c1c66 0, transparent 38%), radial-gradient(circle at 8% 100%, #15803d66 0, transparent 42%), var(--cosmic-bg) !important; }
+        html.tema-natal .prumo-sidebar, html.tema-natal .prumo-mobile-topbar, html.tema-natal .prumo-bottomnav { background: #06150ce8 !important; }
+        html.tema-natal .prumo-topline { background: #06150cb8 !important; }
+        html.tema-natal .prumo-page header, html.tema-natal .prumo-kpi { background: linear-gradient(145deg, #12301cdd, #081a0fdd) !important; }
     </style>
     <link rel="stylesheet" href="https://tkadachii.github.io/prumo-erp/visual.css?v=240">
 </head>
@@ -202,6 +226,19 @@
                     }
                 } else if (ov) { ov.remove(); }
             }
+            // ❄️ neve + luzinhas do tema Natal (v2.72.0)
+            function neve(ligar) {
+                var ov = document.querySelector('.natal-neve');
+                if (ligar) {
+                    if (!ov && document.body) {
+                        ov = document.createElement('div'); ov.className = 'natal-neve';
+                        var lz = document.createElement('span'); lz.className = 'natal-luzes'; ov.appendChild(lz);
+                        for (var i = 0; i < 26; i++) { var s = document.createElement('span'); s.style.left = (Math.random() * 100) + 'vw'; s.style.animationDuration = (7 + Math.random() * 9) + 's'; s.style.animationDelay = (-Math.random() * 14) + 's'; var sz = 3 + Math.random() * 5; s.style.width = sz + 'px'; s.style.height = sz + 'px'; s.style.opacity = (0.5 + Math.random() * 0.45).toFixed(2); ov.appendChild(s); }
+                        document.body.appendChild(ov);
+                    }
+                } else if (ov) { ov.remove(); }
+            }
+            window.periodoNatal = function () { var d = new Date(); return d.getMonth() === 11 && d.getDate() <= 25; };
             window.aplicarTema = function (escolha) {
                 try { if (escolha) localStorage.setItem('friganso_tema', escolha); } catch (e) {}
                 var t = escolha; if (!t) { try { t = localStorage.getItem('friganso_tema') || 'auto'; } catch (e) { t = 'auto'; } }
@@ -209,16 +246,21 @@
                 if (t === 'auto') {
                     var d = new Date();
                     if (d.getMonth() === 5 && (d.getDate() === 21 || d.getDate() === 27)) efetivo = 'sakura';
+                    else if (window.periodoNatal()) efetivo = 'natal'; // 🎄 1 a 25/12
                     else { var old = 'claro'; try { if (localStorage.getItem('friganso_theme') === 'dark') old = 'escuro'; } catch (e) {} efetivo = old; }
                 }
+                // 🎄 Natal só vale de 1 a 25/12: depois do Natal volta sozinho pro visual de sempre
+                if (efetivo === 'natal' && !window.periodoNatal()) { var ant = 'claro'; try { if (localStorage.getItem('friganso_theme') === 'dark') ant = 'escuro'; } catch (e) {} efetivo = ant; }
                 var el = document.documentElement;
-                el.classList.remove('dark', 'tema-sakura', 'tema-oceano', 'tema-esmeralda');
+                el.classList.remove('dark', 'tema-sakura', 'tema-oceano', 'tema-esmeralda', 'tema-natal');
                 if (efetivo === 'escuro') el.classList.add('dark');
                 else if (efetivo === 'sakura') el.classList.add('dark', 'tema-sakura');
                 else if (efetivo === 'oceano') el.classList.add('dark', 'tema-oceano');
                 else if (efetivo === 'esmeralda') el.classList.add('dark', 'tema-esmeralda');
+                else if (efetivo === 'natal') el.classList.add('dark', 'tema-natal');
                 window.__temaEscolha = t; window.__temaEfetivo = efetivo;
                 petalas(efetivo === 'sakura' && !document.documentElement.classList.contains('prumo-lite'));
+                neve(efetivo === 'natal' && !document.documentElement.classList.contains('prumo-lite'));
             };
             // logo vira sakura só no tema sakura
             window.ehTemaSakura = function () { return document.documentElement.classList.contains('tema-sakura'); };
@@ -238,8 +280,11 @@
                 if (ativo) {
                     var petalasAtuais = document.querySelector('.sakura-petals');
                     if (petalasAtuais) petalasAtuais.remove();
+                    var neveAtual = document.querySelector('.natal-neve'); if (neveAtual) neveAtual.remove();
                 } else if (window.__temaEfetivo === 'sakura') {
                     petalas(true);
+                } else if (window.__temaEfetivo === 'natal') {
+                    neve(true);
                 }
                 if (salvar !== false) { try { localStorage.setItem('prumo_modo_lite', ativo ? '1' : '0'); } catch (e) {} }
                 window.__prumoModoLite = !!ativo;
@@ -457,7 +502,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 290;
+        const APP_BUILD_VERSION = 291;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -9753,6 +9798,10 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.72.0', data: '01/12/2026', areas: ['site', 'app'], itens: [
+                '🎄 Tema de NATAL no site: fundo verde com brilho vermelho, luzinhas piscando no topo e neve caindo. Está em ⚙️ Configurações e o Automático já usa de 1 a 25/12 — depois do Natal some sozinho',
+                '🎄 Natal nas artes: nova chave em ⚙️ Configurações pra ligar/desligar. A caixinha "Tema de Natal" (Destaque, Oferta do Dia, Catálogo) só aparece de 1 a 25/12',
+            ] },
             { versao: '2.71.1', data: '01/12/2026', areas: ['site', 'app'], itens: [
                 '🎄 Catálogo "Ofertas do Dia" (Montar Catálogo) também ganhou a caixinha "🎄 Tema de Natal": fundo verde com neve e luzinhas e o selo OFERTAS DE NATAL',
             ] },
@@ -11655,6 +11704,10 @@
         // do panfleto oficial da Friganso): até 8 produtos em cartões + cartão "Consulte seu representante"
         // com o contato do vendedor e a validade. Canvas puro 1080×1528 → funciona no app também.
         // Preço = preço de TABELA ("preço final", igual ao panfleto oficial); opção de usar o à vista −3%.
+        // 🎄 v2.71.2: o tema de Natal das artes só existe de 1 a 25/12 (some sozinho depois do Natal) e pode
+        // ser desligado em ⚙️ Configurações (prumo_natal_artes = 'off', por aparelho).
+        const natalArtesLigado = () => { try { return window.localStorage.getItem('prumo_natal_artes') !== 'off'; } catch (e) { return true; } };
+        const temaNatalDisponivel = () => { const d = new Date(); return natalArtesLigado() && d.getMonth() === 11 && d.getDate() <= 25; };
         // 🎄 Enfeites do tema de Natal (v2.71.0): neve, flocos e um varal de luzinhas no topo. Sorteio com
         // semente fixa → a arte sai sempre igual (não "pula" a cada geração).
         const enfeitesNatal = (x, W, H) => {
@@ -11742,7 +11795,7 @@
             const [aVista, setAVista] = useState(false);
             // v2.68.0: panfleto sem os contatos do vendedor — pra outro vendedor da Friganso poder repassar
             const [semContatos, setSemContatos] = useState(false);
-            const [natal, setNatal] = useState(() => { const d = new Date(); return d.getMonth() === 11 && d.getDate() <= 25; }); // 🎄 v2.71.0: já vem ligado de 1 a 25/12
+            const [natal, setNatal] = useState(() => temaNatalDisponivel()); // 🎄 v2.71.0: já vem ligado de 1 a 25/12
             const [imagem, setImagem] = useState(null); const [gerando, setGerando] = useState(false);
             const [nomes, setNomes] = useState({}); // nome editado por código (o automático vem abreviado da tabela)
             // Já começa a baixar as fontes ao abrir, pra 1ª arte não sair com a fonte do sistema.
@@ -11851,7 +11904,7 @@
                                 </div>
                                 <label className="flex items-center gap-2 text-xs text-slate-200 mt-3"><input type="checkbox" checked={aVista} onChange={e => { setAVista(e.target.checked); setImagem(null); }} className="accent-emerald-500" /> Usar preço à vista (−3%) em vez do preço de tabela</label>
                                 <label className="flex items-center gap-2 text-xs text-slate-200 mt-2"><input type="checkbox" checked={semContatos} onChange={e => { setSemContatos(e.target.checked); setImagem(null); }} className="accent-emerald-500" /> Sem meus contatos (pra outro vendedor da Friganso usar)</label>
-                                <label className="flex items-center gap-2 text-xs text-slate-200 mt-2"><input type="checkbox" checked={natal} onChange={e => { setNatal(e.target.checked); setImagem(null); }} className="accent-emerald-500" /> 🎄 Tema de Natal (verde, neve e "Ofertas de Natal")</label>
+                                {temaNatalDisponivel() && <label className="flex items-center gap-2 text-xs text-slate-200 mt-2"><input type="checkbox" checked={natal} onChange={e => { setNatal(e.target.checked); setImagem(null); }} className="accent-emerald-500" /> 🎄 Tema de Natal (verde, neve e "Ofertas de Natal")</label>}
                                 {!semContatos && !(catalogoContatos || []).length && <p className="text-[11px] text-amber-300 mt-1">📇 Você ainda não cadastrou seu nome e telefone — o panfleto vai sair com "seu vendedor Friganso". Cadastre em 📇 Meus contatos, no Cardápio.</p>}
                                 <button onClick={gerar} disabled={gerando || !escolhidos.length} className="w-full mt-3 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-black">{gerando ? 'Montando...' : '🖼️ Gerar panfleto'}</button>
                                 {imagem && <div className="mt-3">
@@ -11908,7 +11961,7 @@
             const [marcadas, setMarcadas] = useState(new Set(['capa'])); // vão pra ficha
             const [comPreco, setComPreco] = useState(true);
             const [semContatos, setSemContatos] = useState(false);
-            const [natal, setNatal] = useState(() => { const d = new Date(); return d.getMonth() === 11 && d.getDate() <= 25; }); // 🎄 v2.71.0: já vem ligado de 1 a 25/12 // v2.68.1: oferta sem nome/telefone do vendedor
+            const [natal, setNatal] = useState(() => temaNatalDisponivel()); // 🎄 v2.71.0: já vem ligado de 1 a 25/12 // v2.68.1: oferta sem nome/telefone do vendedor
             const [ficha, setFicha] = useState(null);                  // dataURL da ficha gerada
             const [gerando, setGerando] = useState(false);
             useEffect(() => {
@@ -12015,7 +12068,7 @@
                                     <p className="text-[11px] text-emerald-200/70 mt-0.5">Marque ✓ as fotos que vão na oferta ({fotosLista.filter(f => marcadas.has(f.id)).length} marcada{fotosLista.filter(f => marcadas.has(f.id)).length === 1 ? '' : 's'}).</p>
                                     <label className="flex items-center gap-2 text-xs text-emerald-100 mt-2"><input type="checkbox" checked={comPreco} onChange={e => setComPreco(e.target.checked)} className="accent-emerald-500" /> Mostrar o preço de hoje</label>
                                     <label className="flex items-center gap-2 text-xs text-emerald-100 mt-1"><input type="checkbox" checked={semContatos} onChange={e => setSemContatos(e.target.checked)} className="accent-emerald-500" /> Sem meus contatos (pra outro vendedor da Friganso usar)</label>
-                                    <label className="flex items-center gap-2 text-xs text-emerald-100 mt-1"><input type="checkbox" checked={natal} onChange={e => setNatal(e.target.checked)} className="accent-emerald-500" /> 🎄 Tema de Natal</label>
+                                    {temaNatalDisponivel() && <label className="flex items-center gap-2 text-xs text-emerald-100 mt-1"><input type="checkbox" checked={natal} onChange={e => setNatal(e.target.checked)} className="accent-emerald-500" /> 🎄 Tema de Natal</label>}
                                     <div className="grid grid-cols-2 gap-2 mt-2">
                                         <button onClick={gerarFicha} disabled={gerando} className="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-black">{gerando ? 'Montando...' : '🏆 Oferta do dia'}</button>
                                         <button onClick={copiarTextoCliente} className="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black">💬 Copiar texto</button>
@@ -12637,7 +12690,7 @@
             const [posterUrls, setPosterUrls] = useState(null); // array de URLs, uma por página
             const [paginaAtual, setPaginaAtual] = useState(0);
             const [presetId, setPresetId] = useState(8);
-            const [natalCatalogo, setNatalCatalogo] = useState(() => { const d = new Date(); return d.getMonth() === 11 && d.getDate() <= 25; }); // 🎄 v2.71.1
+            const [natalCatalogo, setNatalCatalogo] = useState(() => temaNatalDisponivel()); // 🎄 v2.71.1
             const [arteProduto, setArteProduto] = useState(null);
             const [arteForm, setArteForm] = useState(null);
             const [arteUrl, setArteUrl] = useState(null);
@@ -13036,7 +13089,7 @@
                                 {selecionados.size > (CATALOGO_PRESETS.find(p => p.id === presetId) || {}).cols * (CATALOGO_PRESETS.find(p => p.id === presetId) || {}).rows && (
                                     <p className="text-[11px] text-amber-700">Passou do preset — vai gerar {Math.ceil(selecionados.size / presetId)} imagens (páginas) automaticamente.</p>
                                 )}
-                                <label className="flex items-center gap-2 text-xs font-bold text-rose-800"><input type="checkbox" checked={natalCatalogo} onChange={e => setNatalCatalogo(e.target.checked)} className="accent-emerald-600" /> 🎄 Tema de Natal</label>
+                                {temaNatalDisponivel() && <label className="flex items-center gap-2 text-xs font-bold text-rose-800"><input type="checkbox" checked={natalCatalogo} onChange={e => setNatalCatalogo(e.target.checked)} className="accent-emerald-600" /> 🎄 Tema de Natal</label>}
                                 <button onClick={gerarCatalogo} disabled={selecionados.size === 0 || gerando} className="w-full bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white px-4 py-2.5 rounded-lg font-bold text-sm transition-colors">{gerando ? 'Gerando...' : '🖼️ Gerar Catálogo'}</button>
                             </div>
                         )}
@@ -16280,6 +16333,7 @@
             };
             // 🎨 Tema escolhido: auto | claro | escuro | sakura | oceano | esmeralda
             const [tema, setTema] = useState(() => { try { return window.localStorage.getItem('friganso_tema') || 'auto'; } catch (e) { return 'auto'; } });
+            const [natalArtes, setNatalArtes] = useState(() => natalArtesLigado()); // 🎄 v2.71.2
             const [modoLite, setModoLite] = useState(() => { try { return window.detectarModoLite ? window.detectarModoLite() : false; } catch (e) { return false; } });
 
             // 🟢 WhatsApp embutido SEMPRE carregado (não recarrega ao trocar de tela) — só no programa de PC
@@ -16889,6 +16943,7 @@
                                                 { id: 'sakura', nome: 'Sakura', emoji: '🌸', prev: 'linear-gradient(135deg,#7a0f1d,#0a0305)' },
                                                 { id: 'oceano', nome: 'Oceano', emoji: '🌊', prev: 'linear-gradient(135deg,#0c4a8c,#040a14)' },
                                                 { id: 'esmeralda', nome: 'Esmeralda', emoji: '🌿', prev: 'linear-gradient(135deg,#0c784e,#04140d)' },
+                                                ...(window.periodoNatal && window.periodoNatal() ? [{ id: 'natal', nome: 'Natal', emoji: '🎄', prev: 'linear-gradient(135deg,#b91c1c,#14532d)' }] : []),
                                             ].map(tt => (
                                                 <button key={tt.id} onClick={() => { try { window.aplicarTema(tt.id); } catch (e) {} setTema(tt.id); }} className={`p-2.5 rounded-2xl border-2 transition-all flex flex-col items-center gap-2 ${tema === tt.id ? 'border-rose-500 bg-rose-50' : 'border-slate-200 hover:border-slate-300'}`}>
                                                     <div className="h-12 w-full rounded-lg border border-slate-200 flex items-center justify-center text-2xl" style={{ background: tt.prev }}>{tt.emoji}</div>
@@ -16897,7 +16952,19 @@
                                             ))}
                                         </div>
                                     </div>
-                                    <div className="bg-slate-50 rounded-xl p-3 text-xs text-slate-400 text-center"><b>Automático</b> = claro no dia a dia e 🌸 Sakura nos dias especiais (21 e 27 de junho). 🦢</div>
+                                    <div className="bg-slate-50 rounded-xl p-3 text-xs text-slate-400 text-center"><b>Automático</b> = claro no dia a dia, 🎄 Natal de 1 a 25 de dezembro e 🌸 Sakura nos dias especiais (21 e 27 de junho). Depois do Natal o tema natalino some sozinho. 🦢</div>
+                                    <div className="border-t border-slate-200 pt-4">
+                                        <div className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-2"><span className="text-xl">🎄</span><p className="text-sm font-bold text-slate-700">Natal nas artes</p></div>
+                                                <p className="text-xs text-slate-400 mt-1 leading-relaxed">Mostra a opção "🎄 Tema de Natal" no Destaque do Dia, na Oferta do Dia e no Catálogo. Só aparece de 1 a 25 de dezembro — depois do Natal some sozinha.</p>
+                                            </div>
+                                            <button type="button" role="switch" aria-label="Ligar ou desligar o Natal nas artes" aria-checked={natalArtes} onClick={() => { const v = !natalArtes; try { window.localStorage.setItem('prumo_natal_artes', v ? 'on' : 'off'); } catch (e) {} setNatalArtes(v); }} className={`prumo-lite-switch ${natalArtes ? 'is-on' : ''}`}>
+                                                <span></span>
+                                            </button>
+                                        </div>
+                                        <p className="text-[11px] text-slate-400 mt-2"><b>{natalArtes ? 'Ligado:' : 'Desligado:'}</b> {natalArtes ? (temaNatalDisponivel() ? 'as artes já vêm com o tema de Natal marcado.' : 'fica guardado e volta de 1 a 25 de dezembro.') : 'as artes saem sempre no visual normal.'}</p>
+                                    </div>
 
                                     <div className="border-t border-slate-200 pt-4">
                                         <div className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">

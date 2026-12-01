@@ -1,8 +1,9 @@
 {
-    "version":  290,
-    "versao":  "2.71.1",
+    "version":  291,
+    "versao":  "2.72.0",
     "data":  "01/12/2026",
     "itens":  [
-                  "🎄 Catálogo \"Ofertas do Dia\" (Montar Catálogo) também ganhou a caixinha \"🎄 Tema de Natal\": fundo verde com neve e luzinhas e o selo OFERTAS DE NATAL"
+                  "🎄 Tema de NATAL no site: fundo verde com brilho vermelho, luzinhas piscando no topo e neve caindo. Está em ⚙️ Configurações e o Automático já usa de 1 a 25/12 — depois do Natal some sozinho",
+                  "🎄 Natal nas artes: nova chave em ⚙️ Configurações pra ligar/desligar. A caixinha \"Tema de Natal\" (Destaque, Oferta do Dia, Catálogo) só aparece de 1 a 25/12"
               ]
 }
