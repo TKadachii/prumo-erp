@@ -1165,6 +1165,10 @@ atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Cat�
 - aplicarTema: 'natal' (classes dark + tema-natal), window.periodoNatal() = 1–25/12. 'auto' vira natal nesse período; escolher 'natal' fora dele cai pro claro/escuro. Neve + luzinhas em .natal-neve (some no Modo Lite). CSS troca as variáveis do visual.css (--cosmic-*, --accent, --surface) via html.tema-natal. Opção Natal só aparece no seletor dentro do período.
 - Artes: 	emaNatalDisponivel() = chave prumo_natal_artes != 'off' (⚙️ Configurações, por aparelho) E período; caixinhas 🎄 só aparecem e vêm marcadas nesse caso.
 
+## 🐖 v2.72.1 (01/12/2026) — Tipos de banda suína
+- Regra do Bruno: TRADICIONAL = completa (sem cabeça, com paleta e pernil); JUDEU = sem paleta; MINEIRA = sem paleta e sem pernil.
+- DESCRICOES_TIPO ganhou 3 entradas no topo (exigem BANDA no nome, pra "LING. MINEIRA" não cair; e vêm antes do PERNIL). atosDoProduto.corte vira "Banda judeu · sem paleta" etc. (etiqueta da foto e das artes). Códigos: 2701/2704 tradicional, 2702 judeu, 2713 mineira.
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores
