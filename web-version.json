@@ -1,9 +1,8 @@
 {
-    "version":  288,
-    "versao":  "2.70.0",
-    "data":  "30/11/2026",
+    "version":  289,
+    "versao":  "2.71.0",
+    "data":  "01/12/2026",
     "itens":  [
-                  "📇 Contatos das artes agora são POR CONTA: cada vendedor cadastra o próprio nome e telefone em \"📇 Meus contatos\" (Cardápio) e as artes dele (Destaque, Oferta do Dia, Catálogo, Comparar) saem com os dados dele",
-                  "Quem ainda não cadastrou sai com \"Faça seu pedido com seu vendedor Friganso\" — ninguém mais sai com o contato de outra pessoa"
+                  "🎄 Tema de NATAL nas artes: Destaque do Dia e Oferta do Dia ganharam a caixinha \"🎄 Tema de Natal\" — fundo verde com neve e luzinhas, título OFERTAS DE NATAL e detalhes em verde. Já vem ligada de 1 a 25 de dezembro"
               ]
 }

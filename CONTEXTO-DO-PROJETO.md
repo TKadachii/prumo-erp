@@ -1153,6 +1153,10 @@ Pedido: cliente pergunta "como é essa mussarela?" → abrir o item e ter o que 
 - system_data/catalogo_config.porUsuario[user.id] = [{icone, texto}] (merge). O campo antigo contatos (do Bruno) ficou só de histórico e NÃO é mais lido. Migrado: porUsuario['jiEjegtcHfyFH64iyQQo'] (Bruno Moura) = contatos antigos.
 - Sem cadastro: artes mostram 'seu vendedor Friganso' (Destaque, Oferta do Dia, Catálogo) / 'Friganso' (Comparar). Botão '📇 Meus contatos' no topo do Cardápio (badge 'cadastrar' quando vazio); editor sugere o nome da conta. Aviso no Destaque quando vazio.
 
+## 🎄 v2.71.0 (01/12/2026) — Tema de Natal nas artes
+- gerarDestaqueSemana e gerarFichaProduto aceitam 
+atal: fundo verde (#0b3d22→#15803d), enfeitesNatal (neve com semente fixa + varal de luzes), caixa do título vermelha com 'OFERTAS DE / NATAL' (Destaque) ou 'OFERTA DE / NATAL' (1 item), elementos escuros ESC=#14532d, selos de Natal. Caixinha '🎄 Tema de Natal' nos dois modais, ligada por padrão de 1 a 25/12.
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores
