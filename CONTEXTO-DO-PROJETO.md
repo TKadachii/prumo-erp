@@ -1157,6 +1157,10 @@ Pedido: cliente pergunta "como é essa mussarela?" → abrir o item e ter o que 
 - gerarDestaqueSemana e gerarFichaProduto aceitam 
 atal: fundo verde (#0b3d22→#15803d), enfeitesNatal (neve com semente fixa + varal de luzes), caixa do título vermelha com 'OFERTAS DE / NATAL' (Destaque) ou 'OFERTA DE / NATAL' (1 item), elementos escuros ESC=#14532d, selos de Natal. Caixinha '🎄 Tema de Natal' nos dois modais, ligada por padrão de 1 a 25/12.
 
+## 🎄 v2.71.1 (01/12/2026) — Natal no catálogo Ofertas do Dia
+- gerarCatalogoImagem(..., paginaInfo, natal): fundo verde + enfeitesNatal, selo '🎄 OFERTAS DE NATAL', rodapé vermelho. Estado 
+atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Catálogo'. Selo e validade desceram 12px (luzinhas).
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores
