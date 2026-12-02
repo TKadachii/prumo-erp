@@ -502,7 +502,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 293;
+        const APP_BUILD_VERSION = 294;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -1252,6 +1252,38 @@
                     <span className="animate-pulse">📮</span>
                     {quantos} venda(s) esperando internet
                 </button>
+            );
+        };
+
+        // 🎯 v2.73.0: avisa que um preço fixo (Valor Máximo) caiu porque a tabela mudou o preço do item.
+        // Vale pra todas as contas; cada aparelho mostra uma vez (guarda o horário do último já visto).
+        const AvisoPrecoFixoDesativado = ({ desativados }) => {
+            const CH = 'prumo_vm_desativado_visto';
+            const [visto, setVisto] = useState(() => { try { return Number(localStorage.getItem(CH)) || 0; } catch (e) { return 0; } });
+            const lista = Object.values(desativados || {}).filter(d => d && Number(d.em) > visto && Number(d.em) > Date.now() - 7 * 86400000)
+                .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+            if (!lista.length) return null;
+            const fechar = () => { const m = Math.max(...lista.map(d => Number(d.em))); try { localStorage.setItem(CH, String(m)); } catch (e) {} setVisto(m); };
+            return (
+                <div className="fixed inset-0 flex items-center justify-center p-4 z-[97] animate-in fade-in" style={{ background: '#05050acc', backdropFilter: 'blur(6px)' }}>
+                    <div className="w-full max-w-md rounded-3xl overflow-hidden animate-in zoom-in-95 flex flex-col" style={{ background: '#12121a', border: '1px solid #f59e0b55', maxHeight: '85vh' }}>
+                        <div className="p-6 text-center" style={{ borderBottom: '1px solid #f59e0b33', background: '#f59e0b14' }}>
+                            <div className="text-4xl mb-2">🎯</div>
+                            <h2 className="text-xl font-black" style={{ color: '#f5f5f7' }}>Preço fixo desativado</h2>
+                            <p className="text-sm mt-2 leading-relaxed" style={{ color: '#c9c9d1' }}>A tabela mudou o preço {lista.length === 1 ? 'deste item' : 'destes ' + lista.length + ' itens'}, então o preço fixo foi desativado e voltou a valer o preço da tabela.</p>
+                        </div>
+                        <div className="p-4 space-y-2 overflow-y-auto">
+                            {lista.map(d => (
+                                <div key={d.code} className="rounded-xl p-3" style={{ background: '#1a1a24', border: '1px solid #ffffff12' }}>
+                                    <p className="text-sm font-bold" style={{ color: '#f5f5f7' }}>{d.code} · {d.name}</p>
+                                    <p className="text-xs mt-1" style={{ color: '#c9c9d1' }}>Preço fixo era <b style={{ color: '#fcd34d' }}>{formatPrice(d.fixo)}</b></p>
+                                    <p className="text-xs" style={{ color: '#c9c9d1' }}>Tabela: {formatPrice(d.antes)} → <b style={{ color: '#f5f5f7' }}>{formatPrice(d.depois)}</b></p>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="p-4"><button type="button" onClick={fechar} className="prumo-btn prumo-btn-primario w-full" style={{ height: 44, fontSize: 14 }}>Entendi</button></div>
+                    </div>
+                </div>
             );
         };
 
@@ -2211,7 +2243,10 @@
             const hoje = diaStrGlobal(new Date());
             const novosMap = new Map((newProducts || []).filter(p => p && !produtoFoiExcluido(p.code)).map(p => [String(p.code), p]));
             const mesclados = [];
-            novosMap.forEach((p, code) => mesclados.push({ ...p, code, ativo: true, ultimaVez: hoje }));
+            // 🆕 v2.73.0: item que nunca apareceu ganha novidadeEm (e guarda nas tabelas seguintes) — alimenta o 🆕 Novidades
+            const antes = new Map((prev || []).map(p => [String(p.code), p]));
+            const marcaNovo = (code) => { const a = antes.get(code); if (a) return a.novidadeEm ? { novidadeEm: a.novidadeEm } : {}; return antes.size ? { novidadeEm: hoje } : {}; };
+            novosMap.forEach((p, code) => mesclados.push({ ...p, code, ativo: true, ultimaVez: hoje, ...marcaNovo(code) }));
             (prev || []).forEach(p => { const code = String(p.code); if (!produtoFoiExcluido(code) && !novosMap.has(code)) mesclados.push({ ...p, ativo: false }); });
             return mesclados;
         };
@@ -4333,7 +4368,7 @@
             </div>
         );
 
-        const PdfScreen = ({ user, products, setProducts, showMessage, listaNegra, toggleListaNegra, valorMaximo, setValorMaximoProduto, setActiveRoute }) => {
+        const PdfScreen = ({ user, products, setProducts, showMessage, listaNegra, toggleListaNegra, valorMaximo, setValorMaximoProduto, conferirValorMaximoTabela, setActiveRoute }) => {
             const lnSet = new Set((listaNegra || []).map(String));
             const vmMap = valorMaximo || {};
             const [isLoading, setIsLoading] = useState(false);
@@ -4462,6 +4497,7 @@
                     showMessage(`Tabela lida ${de}! ${resumo} Enviando pra todo mundo…`, 'success');
                     // 📲 v2.51.0: vai pra TODAS as contas na hora, sem botão e sem precisar ser admin
                     setEnviandoNuvem(true);
+                    if (conferirValorMaximoTabela) conferirValorMaximoTabela(extractedProducts, products); // 🎯 preço fixo cai se a tabela mudou o item
                     distribuirTabelaNuvem(mesclados, user, { motivo: origem === 'pdf' ? 'pdf' : 'spamov' })
                         .then(() => showMessage(`✅ Tabela lida ${de} e já enviada pra TODO MUNDO! ${resumo}`, 'success'))
                         .catch(e => showMessage('A tabela foi lida neste aparelho, mas NÃO chegou nos outros (' + (e && (e.code || e.message) ? (e.code || e.message) : 'sem internet?') + '). Toque em "Enviar pra todos" pra tentar de novo.', 'error'))
@@ -4557,6 +4593,7 @@
                     // distribuirTabelaNuvem, o mesmo caminho do envio automático ao carregar.
                     // Desde a v2.51.0 isto é só o REENVIO manual (ex.: carregou sem internet).
                     await distribuirTabelaNuvem(products, user, { motivo: 'manual' });
+                    if (conferirValorMaximoTabela) conferirValorMaximoTabela((products || []).filter(p => p.ativo !== false), products);
                     showMessage('✅ Tabela enviada! Todo mundo já recebeu. 🔄', 'success');
                 } catch(e) {
                     console.error('[Distribuir Tabela] erro:', e);
@@ -4848,7 +4885,7 @@
                                         <th className="pt-dir" title="Preço de tabela puro, sem nenhuma regra — igual ao SPAmov, no modo de pagamento escolhido acima">Tabela · {modoPreco === 'avista' ? 'à vista' : modoPreco === 'cartao' ? 'cartão' : modoPreco === 'parcelado' ? 'parcelado' : `${prazoDias}d`}</th>
                                         <th className="pt-dir pt-th-avista">À Vista</th>
                                         <th className="pt-dir pt-th-desc" title="Preço à vista com até 3% de desconto — só vale pra À Vista e A Prazo; Cartão e Prazo Parcelado não têm desconto">Com desconto</th>
-                                        <th className="pt-dir" title="Preço fixo (R$/kg) — sai no Zap/Resumo como se fosse um desconto normal de 3%">🎯 Valor máx.</th>
+                                        <th className="pt-dir" title="Preço fixo (R$/kg) — sai no Zap/Resumo como se fosse um desconto normal de 3%. Vale até a tabela mudar o preço do item">🎯 Valor máx.</th>
                                         <th className="pt-centro" title="Lista Negra: itens marcados não saem no Zap/Disparos">Zap</th>
                                     </tr></thead>
                                     <tbody>
@@ -9798,6 +9835,11 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.73.0', data: '02/12/2026', areas: ['site', 'app'], itens: [
+                '🎯 Preço fixo (Valor Máximo): agora vale até a TABELA mudar o preço do item. Quando muda, o preço fixo é desativado e aparece um aviso pra todo mundo com o preço antigo e o novo',
+                '🆕 Novidades: botão novo no Catálogo, ao lado do Destaque do Dia. Monta o panfleto PRODUTOS NOVOS só com o que entrou há pouco (item ainda sem preço sai como CONSULTE O PREÇO)',
+                '🧈 Manteiga com sal PAZZONI 200g (0351) adiantada no Catálogo, com foto e descrição, até entrar na tabela',
+            ] },
             { versao: '2.72.2', data: '02/12/2026', areas: ['site', 'app'], itens: [
                 '⚠️ Letras miúdas nas artes de oferta (Ofertas do Dia, Destaque do Dia e Oferta do Dia): imagens meramente ilustrativas, preços sujeitos a alteração e erro de digitação, estoque limitado e pesos aproximados',
             ] },
@@ -11277,7 +11319,7 @@
                 </div>
             );
         };
-        const MARCAS_CONHECIDAS = ['IMPERIO', 'IMPÉRIO', 'SEARA', 'SADIA', 'PERDIGAO', 'PERDIGÃO', 'FRIGANSO', 'ITALATE', 'LATVIDA', 'LITORAL', 'SUPREMA', 'LATSUL', 'BEM BRASIL', 'MC CAIN', 'MCCAIN', 'RIVELLI', 'LAR', 'AURORA', 'COOPAVEL', 'FRIBOI', 'QUALY', 'CLAYBOM', 'CATUPIRY', 'DANUBIO', 'POLENGHI', 'TIROLEZ', 'VIGOR', 'BATAVO', 'ITAMBE', 'PRIMOR', 'DORIANA', 'ALLIZ', 'FRANGOSUL', 'GUIBOM', 'BELLO', 'JAGUA', 'A GOSTO', 'BELLA CARNE', 'ASTRA', 'FRIGOURIAS', 'MAFRINORTE', 'FRIALTO', 'PIF PAF', 'MASTER', 'NAVICO', 'DALSUR', 'NOVA PESCA', 'KINGSUN', 'CAPTAIN FOODS', 'MENCUCIMI', 'MAIS BATATA', 'QUINTAL', 'NORDIC WILDFISH', 'SCAN MAR', 'BACALANOR', 'SOFFICE', 'VALE DO PARDO', 'CRIOULO', 'TEIXEIRA', 'OLE', 'OLÉ', 'BELA CARNE'];
+        const MARCAS_CONHECIDAS = ['IMPERIO', 'IMPÉRIO', 'SEARA', 'SADIA', 'PERDIGAO', 'PERDIGÃO', 'FRIGANSO', 'ITALATE', 'LATVIDA', 'LITORAL', 'SUPREMA', 'LATSUL', 'BEM BRASIL', 'MC CAIN', 'MCCAIN', 'RIVELLI', 'LAR', 'AURORA', 'COOPAVEL', 'FRIBOI', 'QUALY', 'CLAYBOM', 'CATUPIRY', 'DANUBIO', 'POLENGHI', 'TIROLEZ', 'VIGOR', 'BATAVO', 'ITAMBE', 'PRIMOR', 'DORIANA', 'ALLIZ', 'FRANGOSUL', 'GUIBOM', 'BELLO', 'JAGUA', 'A GOSTO', 'BELLA CARNE', 'ASTRA', 'FRIGOURIAS', 'MAFRINORTE', 'FRIALTO', 'PIF PAF', 'MASTER', 'NAVICO', 'DALSUR', 'NOVA PESCA', 'KINGSUN', 'CAPTAIN FOODS', 'MENCUCIMI', 'MAIS BATATA', 'QUINTAL', 'NORDIC WILDFISH', 'SCAN MAR', 'BACALANOR', 'SOFFICE', 'VALE DO PARDO', 'PAZZONI', 'CRIOULO', 'TEIXEIRA', 'OLE', 'OLÉ', 'BELA CARNE'];
         const fatosDoProduto = (p) => {
             const nome = String((p && p.name) || '').toUpperCase();
             const semAcento = nome.normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -11757,7 +11799,7 @@
             x.restore();
         };
         const DESTAQUE_RODAPE_EMPRESA = ['🌐 www.friganso.com.br    📷 @frigansoalimentos    📘 friganso', '📞 Central de atendimento: (21) 2757-5710'];
-        const gerarDestaqueSemana = async ({ itens, contatos, validade, titulo1, titulo2, natal }) => {
+        const gerarDestaqueSemana = async ({ itens, contatos, validade, titulo1, titulo2, natal, novidades }) => {
             const ESC = natal ? '#14532d' : '#0f172a'; // 🎄 v2.71.0: tema de Natal (verde, neve, luzes, título OFERTAS DE NATAL)
             // Altura acompanha o nº de fileiras (com 2 produtos não sobra um painel branco vazio).
             const fileiras = Math.max(1, Math.ceil((Math.min(8, itens.length) + 1) / 3));
@@ -11776,8 +11818,8 @@
             x.fillStyle = natal ? '#fbbf24' : '#facc15'; x.font = F(400, 150, 'Anton'); x.fillText((titulo2 || (natal ? 'NATAL' : 'DIA')).toUpperCase().slice(0, 9), M + 36, 262);
             let logo = null; try { logo = await carregarImagemCanvas(FRIGANSO_LOGO_BRANCO_PNG); const lh = 210, lw = logo.width * lh / logo.height; x.drawImage(logo, W - M - lw - 20, 48, lw, lh); } catch (e) {}
             const pTop = 310, pBot = HR - 150; rr(M, pTop, W - M * 2, pBot - pTop, 36, '#ffffff');
-            x.font = F(800, 22); const sel = natal ? '🎄 OFERTAS ESPECIAIS DE NATAL' : 'CATÁLOGO DE OFERTAS DO DIA'; const sw = x.measureText(sel).width + 48; rr(W - M - 24 - sw, pTop + 22, sw, 48, 24, ESC); x.fillStyle = '#fff'; x.fillText(sel, W - M - 24 - sw + 24, pTop + 54);
-            x.font = F(800, 20); x.fillStyle = '#b91c1c'; x.fillText('Preços finais por kg', M + 28, pTop + 54);
+            x.font = F(800, 22); const sel = novidades ? '🆕 ACABOU DE CHEGAR' : natal ? '🎄 OFERTAS ESPECIAIS DE NATAL' : 'CATÁLOGO DE OFERTAS DO DIA'; const sw = x.measureText(sel).width + 48; rr(W - M - 24 - sw, pTop + 22, sw, 48, 24, ESC); x.fillStyle = '#fff'; x.fillText(sel, W - M - 24 - sw + 24, pTop + 54);
+            x.font = F(800, 20); x.fillStyle = '#b91c1c'; x.fillText(novidades ? 'Novidades na Friganso' : 'Preços finais por kg', M + 28, pTop + 54);
             const lista = itens.slice(0, 8); const n = lista.length + 1, rows = Math.max(1, Math.ceil(n / 3));
             const gx = M + 24, gy = pTop + 92, gap = 20, cw = (W - M * 2 - 48 - gap * 2) / 3, ch = Math.min(320, (pBot - gy - 24 - gap * (rows - 1)) / rows);
             for (let i = 0; i < n; i++) {
@@ -11789,7 +11831,7 @@
                     const ctts = (contatos || []).filter(c => c && String(c.texto || '').trim());
                     if (ctts.length) ctts.slice(0, 3).forEach((c, k) => x.fillText(`${c.icone || ''} ${c.texto || ''}`.trim().slice(0, 24), X + cw / 2, Y + 150 + k * 34));
                     else { x.font = F(700, 20); x.fillStyle = '#cbd5e1'; x.fillText('Faça seu pedido com', X + cw / 2, Y + 150); x.fillText('seu vendedor Friganso', X + cw / 2, Y + 178); }
-                    if (validade) { x.fillStyle = '#cbd5e1'; x.font = F(600, 16); x.fillText('Ofertas válidas', X + cw / 2, Y + ch - 46); let fv = 19; x.font = F(800, fv); while (x.measureText(validade).width > cw - 24 && fv > 12) { fv--; x.font = F(800, fv); } x.fillStyle = '#ffffff'; x.fillText(validade, X + cw / 2, Y + ch - 22); }
+                    if (validade) { x.fillStyle = '#cbd5e1'; x.font = F(600, 16); x.fillText(novidades ? 'Preços válidos' : 'Ofertas válidas', X + cw / 2, Y + ch - 46); let fv = 19; x.font = F(800, fv); while (x.measureText(validade).width > cw - 24 && fv > 12) { fv--; x.font = F(800, fv); } x.fillStyle = '#ffffff'; x.fillText(validade, X + cw / 2, Y + ch - 22); }
                     x.textAlign = 'left'; continue;
                 }
                 const it = lista[i];
@@ -11798,10 +11840,11 @@
                 x.save(); x.shadowColor = 'rgba(15,23,42,0.12)'; x.shadowBlur = 18; x.shadowOffsetY = 6; rr(X + 12, Y + 12, cw - 24, fh, 20, '#fff'); x.restore();
                 if (it.foto) { try { const im = await carregarImagemCanvas(it.foto, !/^data:/.test(it.foto)); const s = Math.min((cw - 40) / im.width, (fh - 14) / im.height); x.drawImage(im, X + cw / 2 - im.width * s / 2, Y + 12 + fh / 2 - im.height * s / 2, im.width * s, im.height * s); } catch (e) {} }
                 // Selo: "▼ BAIXOU!" (verde) quando o preço caiu em relação à tabela de referência; senão "PREÇO FINAL".
-                x.font = F(900, 14); const t = it.baixou ? '▼ BAIXOU!' : 'PREÇO FINAL', tw = x.measureText(t).width + 20; rr(X + 20, Y + 20, tw, 28, 14, it.baixou ? '#16a34a' : '#dc2626'); x.fillStyle = '#fff'; x.fillText(t, X + 30, Y + 39);
+                x.font = F(900, 14); const t = novidades ? 'NOVO!' : it.baixou ? '▼ BAIXOU!' : 'PREÇO FINAL', tw = x.measureText(t).width + 20; rr(X + 20, Y + 20, tw, 28, 14, it.baixou ? '#16a34a' : '#dc2626'); x.fillStyle = '#fff'; x.fillText(t, X + 30, Y + 39);
                 let y = Y + 12 + fh + 30; x.fillStyle = '#0f172a'; x.font = F(800, 20); y = quebrarTexto(x, it.nome, X + 16, y, cw - 32, 24, 2) - 4;
                 x.fillStyle = '#64748b'; x.font = F(600, 15); x.fillText(String(it.emb || '').slice(0, 34), X + 16, y + 2);
                 const bh = 62, by = Y + ch - bh - 10; rr(X + 10, by, cw - 20, bh, 18, ESC);
+                if (!(Number(it.preco) > 0)) { x.fillStyle = '#facc15'; x.font = F(900, 21); x.textAlign = 'center'; x.fillText('CONSULTE O PREÇO', X + cw / 2, by + 39); x.textAlign = 'left'; continue; }
                 const [int, dec] = Number(it.preco || 0).toFixed(2).split('.');
                 x.fillStyle = '#facc15'; x.font = F(800, 18); x.fillText('R$', X + 26, by + 40);
                 x.font = F(900, 48); x.fillStyle = '#fff'; const wi = x.measureText(int).width; const bx = X + cw / 2 - (wi + 56) / 2 + 14; x.fillText(int, bx, by + 48);
@@ -11813,7 +11856,7 @@
             desenharAvisosArte(x, W, HR + 10, 'rgba(255,255,255,0.9)', 'Montserrat, "Segoe UI", sans-serif');
             return cv;
         };
-        const DestaqueSemanaModal = ({ products, produtoFotos, catalogoContatos, onFechar, showMessage, iniciais }) => {
+        const DestaqueSemanaModal = ({ products, produtoFotos, catalogoContatos, onFechar, showMessage, iniciais, novidades }) => {
             // validade padrão: 1 dia (hoje → amanhã), pedido do Bruno 25/11/2026. Data LOCAL (toISOString é UTC e virava o dia depois das 21h).
             const hoje = new Date(); const fim = new Date(); fim.setDate(fim.getDate() + 1);
             const dd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -11836,7 +11879,7 @@
             const escolhidos = codigos.map(c => porCodigo.get(c)).filter(Boolean);
             // 📉 Filtros (v2.62.0): preço de referência vem do histórico de tabelas (`pdf_versions`, o mesmo
             // do gráfico de variação). Busca SÓ 2 docs: a última tabela de antes de hoje e a de ~7 dias atrás.
-            const [filtro, setFiltro] = useState('sugeridos'); // sugeridos | ultima | semana | estoque
+            const [filtro, setFiltro] = useState(novidades ? 'novos' : 'sugeridos'); // sugeridos | ultima | semana | estoque | novos
             const [refs, setRefs] = useState({ ultima: null, semana: null, dataUltima: null, dataSemana: null, carregando: true });
             useEffect(() => {
                 const inicioHoje = new Date(); inicioHoje.setHours(0, 0, 0, 0);
@@ -11863,8 +11906,17 @@
             }, [perfilId, products, docPerfis]);
             const refAtiva = filtro === 'semana' ? refs.semana : refs.ultima;
             const queda = (p, ref) => { const r = ref && ref.get(String(p.code)); const a = Number(p.originalPrice) || 0; return r && a > 0 && a < r - 0.004 ? { de: r, por: a, pct: (r - a) / r * 100 } : null; };
+            // 🆕 Novidades (v2.73.0): entrou nos últimos 15 dias (novidadeEm) ou não existia na tabela de ~7 dias atrás.
+            // Item adiantado (ainda fora da tabela, com novidadeEm) também entra — sai como CONSULTE O PREÇO.
+            const limNovo = dd(new Date(Date.now() - 15 * 86400000));
+            const recente = p => !!p.novidadeEm && p.novidadeEm >= limNovo;
+            const ehNovidade = p => !ehPaleteOuIndustria(p) && !(p.estoqueSpamov && Number(p.estoqueSpamov.disponivel) <= 0) && (recente(p) || (!produtoForaTabelaHoje(p) && !!refs.semana && !refs.semana.has(String(p.code))));
+            const novos = useMemo(() => !novidades ? [] : (products || []).filter(ehNovidade).sort((a, b) => Number(!!(produtoFotos && produtoFotos[String(b.code)])) - Number(!!(produtoFotos && produtoFotos[String(a.code)])) || String(b.novidadeEm || '').localeCompare(String(a.novidadeEm || ''))), [products, produtoFotos, refs, novidades]);
+            const jaMarcou = useRef(false);
+            useEffect(() => { if (!novidades || refs.carregando || jaMarcou.current) return; jaMarcou.current = true; setCodigos(c => c.length ? c : novos.slice(0, 8).map(p => String(p.code))); }, [refs.carregando, novos]);
             const lista = useMemo(() => {
-                const ok = (products || []).filter(p => p.ativo !== false && !produtoForaTabelaHoje(p) && !ehPaleteOuIndustria(p) && (!doPerfil || doPerfil.has(String(p.code))));
+                if (filtro === 'novos' && !busca.trim()) return novos.slice(0, 80);
+                const ok = (products || []).filter(p => ((p.ativo !== false && !produtoForaTabelaHoje(p)) || (novidades && recente(p))) && !ehPaleteOuIndustria(p) && (!doPerfil || doPerfil.has(String(p.code))));
                 const q = busca.trim();
                 if (q) return filtrarProdutos(ok, q).slice(0, 60);
                 const disp = p => disponivelParaOferta(p);
@@ -11876,13 +11928,13 @@
                 }
                 if (filtro === 'estoque') return ok.filter(p => disp(p) >= OFERTA_MIN_DISPONIVEL).sort((a, b) => estoqueKg(b) - estoqueKg(a) || disp(b) - disp(a)).slice(0, 60);
                 return ok.filter(p => produtoFotos && produtoFotos[String(p.code)] && disp(p) >= OFERTA_MIN_DISPONIVEL).slice(0, 60);
-            }, [busca, products, produtoFotos, filtro, refs, doPerfil]);
+            }, [busca, products, produtoFotos, filtro, refs, doPerfil, novos]);
             // Enquanto o histórico carrega (pode levar uns segundos — cada tabela é grande) mostra "…", não "0".
             const qtdBaixou = (ref) => refs.carregando ? '…' : ref ? (products || []).filter(p => p.ativo !== false && !produtoForaTabelaHoje(p) && !ehPaleteOuIndustria(p) && (!doPerfil || doPerfil.has(String(p.code))) && disponivelParaOferta(p) > 0 && queda(p, ref)).length : 0;
             const dataCurta = d => d ? d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
             const alternar = (p) => { const c = String(p.code); setImagem(null); if (codigos.includes(c)) setCodigos(codigos.filter(x => x !== c)); else if (codigos.length >= 8) showMessage('No máximo 8 produtos.', 'error'); else setCodigos([...codigos, c]); };
             const mover = (i, d) => { const n = codigos.slice(); const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; setCodigos(n); setImagem(null); };
-            const precoDe = (p) => aVista ? checkDiscountRules(p.code, p.name, p.originalPrice).unitFinalPrice : Number(p.originalPrice) || 0;
+            const precoDe = (p) => produtoForaTabelaHoje(p) ? 0 : aVista ? checkDiscountRules(p.code, p.name, p.originalPrice).unitFinalPrice : Number(p.originalPrice) || 0;
             const fmt = s => s ? s.split('-').reverse().slice(0, 2).join('/') : '';
             const gerar = async () => {
                 if (!escolhidos.length) { showMessage('Escolha pelo menos 1 produto.', 'error'); return; }
@@ -11890,15 +11942,15 @@
                 try {
                     const itens = escolhidos.map(p => { const f = fatosDoProduto(p); const s = produtoFotos && produtoFotos[String(p.code)]; return { nome: nomeDe(p), baixou: !!(queda(p, refs.ultima) || queda(p, refs.semana)), emb: [f.embalagem, f.peso].filter(Boolean).join(' · ').toUpperCase(), preco: precoDe(p), un: String(p.unidade || 'kg').replace(/\s*\[.*\]/, '').toLowerCase(), foto: s && s !== FOTO_CARREGANDO ? s : null }; });
                     const ano = String(ate || '').slice(2, 4);
-                    const cv = await gerarDestaqueSemana({ itens, natal, contatos: semContatos ? [] : catalogoContatos, validade: `de ${fmt(de)} até ${fmt(ate)}${ano ? '/' + ano : ''}` });
+                    const cv = await gerarDestaqueSemana({ itens, natal, novidades: !!novidades, titulo1: novidades ? 'PRODUTOS' : undefined, titulo2: novidades ? 'NOVOS' : undefined, contatos: semContatos ? [] : catalogoContatos, validade: `de ${fmt(de)} até ${fmt(ate)}${ano ? '/' + ano : ''}` });
                     setImagem(cv.toDataURL('image/png'));
                 } catch (e) { showMessage('Não consegui montar a arte.', 'error'); }
                 setGerando(false);
             };
-            const baixar = () => { const a = document.createElement('a'); a.href = imagem; a.download = 'destaque-do-dia-' + de + '.png'; a.click(); };
+            const baixar = () => { const a = document.createElement('a'); a.href = imagem; a.download = (novidades ? 'produtos-novos-' : 'destaque-do-dia-') + de + '.png'; a.click(); };
             const enviar = async () => {
                 try {
-                    const blob = await (await fetch(imagem)).blob(); const file = new File([blob], 'destaque-do-dia.png', { type: 'image/png' });
+                    const blob = await (await fetch(imagem)).blob(); const file = new File([blob], (novidades ? 'produtos-novos' : 'destaque-do-dia') + '.png', { type: 'image/png' });
                     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
                     if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); showMessage('Arte copiada! Cole (Ctrl+V) no WhatsApp. 📋', 'success'); return; }
                     baixar();
@@ -11910,7 +11962,7 @@
                 <div className="fixed inset-0 z-[999] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3" onClick={onFechar}>
                     <div className="bg-[#0b0d17] text-slate-100 border border-violet-400/20 rounded-3xl shadow-2xl w-full max-w-4xl max-h-[94vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
                         <div className="p-4 sm:p-5 border-b border-slate-800 flex items-start justify-between gap-3">
-                            <div><h3 className="text-lg font-black text-white">🏆 Destaque do Dia</h3><p className="text-xs text-slate-400">Escolha até 8 produtos e a validade — sai o panfleto pronto pra mandar.</p></div>
+                            <div><h3 className="text-lg font-black text-white">{novidades ? '🆕 Novidades' : '🏆 Destaque do Dia'}</h3><p className="text-xs text-slate-400">{novidades ? 'Os itens novos já vêm marcados (até 8). Sem preço na tabela sai como "consulte o preço".' : 'Escolha até 8 produtos e a validade — sai o panfleto pronto pra mandar.'}</p></div>
                             <button onClick={onFechar} className="h-9 w-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xl">×</button>
                         </div>
                         <div className="grid md:grid-cols-2 gap-4 p-4 sm:p-5">
@@ -11920,7 +11972,7 @@
                                     {escolhidos.map((p, i) => <div key={p.code} className="flex items-center gap-2 p-2 rounded-xl bg-violet-950/40 border border-violet-500/40">
                                         <span className="h-6 w-6 rounded-full bg-rose-600 text-white text-xs font-black flex items-center justify-center flex-shrink-0">{i + 1}</span>
                                         {mini(p)}
-                                        <div className="min-w-0 flex-1"><input value={nomeDe(p)} onChange={e => { const v = e.target.value; setNomes(prev => ({ ...prev, [String(p.code)]: v })); setImagem(null); }} title="Nome que aparece no panfleto — pode editar" className="w-full bg-transparent border-b border-violet-500/30 focus:border-cyan-400 outline-none text-[11px] font-bold leading-tight" /><div className="text-[10px] text-emerald-300">{reais(precoDe(p))}/kg · <span className="text-slate-500 font-mono">{p.code}</span></div></div>
+                                        <div className="min-w-0 flex-1"><input value={nomeDe(p)} onChange={e => { const v = e.target.value; setNomes(prev => ({ ...prev, [String(p.code)]: v })); setImagem(null); }} title="Nome que aparece no panfleto — pode editar" className="w-full bg-transparent border-b border-violet-500/30 focus:border-cyan-400 outline-none text-[11px] font-bold leading-tight" /><div className="text-[10px] text-emerald-300">{precoDe(p) > 0 ? reais(precoDe(p)) + '/kg' : 'consulte o preço'} · <span className="text-slate-500 font-mono">{p.code}</span></div></div>
                                         <button onClick={() => mover(i, -1)} className="text-slate-400 px-1">▲</button><button onClick={() => mover(i, 1)} className="text-slate-400 px-1">▼</button>
                                         <button onClick={() => alternar(p)} className="text-rose-300 text-lg px-1">×</button>
                                     </div>)}
@@ -11950,16 +12002,16 @@
                                     {OFERTA_PERFIS_COMERCIO.map(pf => <button key={pf.id} onClick={() => setPerfilId(perfilId === pf.id ? '' : pf.id)} className={`text-[11px] font-bold px-2.5 py-1.5 rounded-lg ${perfilId === pf.id ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{pf.emoji} {pf.label}</button>)}
                                 </div>
                                 <div className="flex flex-wrap gap-1.5 mt-1.5">
-                                    {[['sugeridos', '✨ Sugeridos'], ['ultima', `📉 Baixou desde ${refs.dataUltima ? dataCurta(refs.dataUltima) : 'a última tabela'} (${qtdBaixou(refs.ultima)})`], ['semana', `📉 Baixou na semana (${qtdBaixou(refs.semana)})`], ['estoque', '📦 Mais estoque']].map(([k, rot]) =>
+                                    {[...(novidades ? [['novos', `🆕 Itens novos (${refs.carregando ? '…' : novos.length})`]] : []), ['sugeridos', '✨ Sugeridos'], ['ultima', `📉 Baixou desde ${refs.dataUltima ? dataCurta(refs.dataUltima) : 'a última tabela'} (${qtdBaixou(refs.ultima)})`], ['semana', `📉 Baixou na semana (${qtdBaixou(refs.semana)})`], ['estoque', '📦 Mais estoque']].map(([k, rot]) =>
                                         <button key={k} onClick={() => { setFiltro(k); setBusca(''); }} className={`text-[11px] font-bold px-2.5 py-1.5 rounded-lg ${filtro === k && !busca.trim() ? 'bg-violet-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{rot}</button>)}
                                 </div>
-                                <p className="text-[11px] text-slate-500 mt-2 mb-1">{busca.trim() ? 'Resultado da busca' : filtro === 'sugeridos' ? `Com foto e ${OFERTA_MIN_DISPONIVEL}+ disponíveis` : filtro === 'estoque' ? 'Quem tem mais quilo em estoque primeiro' : refs.carregando ? 'Comparando com as tabelas anteriores...' : !refAtiva ? 'Não achei tabela anterior pra comparar.' : `Comparado com a tabela de ${dataCurta(filtro === 'semana' ? refs.dataSemana : refs.dataUltima)} · com ${OFERTA_MIN_DISPONIVEL}+ disponíveis primeiro, depois a maior queda`}</p>
+                                <p className="text-[11px] text-slate-500 mt-2 mb-1">{busca.trim() ? 'Resultado da busca' : filtro === 'novos' ? (refs.carregando ? 'Procurando os itens novos...' : novos.length ? 'Entraram nos últimos dias' : 'Nenhum item novo nos últimos dias.') : filtro === 'sugeridos' ? `Com foto e ${OFERTA_MIN_DISPONIVEL}+ disponíveis` : filtro === 'estoque' ? 'Quem tem mais quilo em estoque primeiro' : refs.carregando ? 'Comparando com as tabelas anteriores...' : !refAtiva ? 'Não achei tabela anterior pra comparar.' : `Comparado com a tabela de ${dataCurta(filtro === 'semana' ? refs.dataSemana : refs.dataUltima)} · com ${OFERTA_MIN_DISPONIVEL}+ disponíveis primeiro, depois a maior queda`}</p>
                                 <div className="space-y-1.5 max-h-[60vh] overflow-y-auto pr-1">
                                     {!busca.trim() && (filtro === 'ultima' || filtro === 'semana') && !refs.carregando && refAtiva && !lista.length && <p className="text-xs text-slate-500 py-4 text-center">Nenhum produto com estoque baixou de preço nesse período.</p>}
                                     {lista.map(p => { const marcado = codigos.includes(String(p.code)); const qd = queda(p, filtro === 'semana' ? refs.semana : refs.ultima) || queda(p, refs.semana);
                                         return <button key={p.code} onClick={() => alternar(p)} className={`w-full flex items-center gap-2 p-2 rounded-xl border text-left ${marcado ? 'border-violet-500 bg-violet-950/40' : 'border-slate-800 bg-[#111420] hover:bg-[#171b2b]'}`}>
                                             {mini(p)}
-                                            <div className="min-w-0 flex-1"><div className="text-[11px] font-bold leading-tight">{p.name}</div><div className="text-[10px] text-slate-400"><span className="font-mono">{p.code}</span> · <span className="text-emerald-300">{reais(precoDe(p))}</span> · {estoqueRotulo(p, true)}</div>{qd && <div className="text-[10px] font-black text-emerald-400">▼ {reais(qd.de - qd.por)} (−{qd.pct.toFixed(1).replace('.', ',')}%) · era {reais(qd.de)}</div>}</div>
+                                            <div className="min-w-0 flex-1"><div className="text-[11px] font-bold leading-tight">{p.name}</div><div className="text-[10px] text-slate-400"><span className="font-mono">{p.code}</span> · <span className="text-emerald-300">{precoDe(p) > 0 ? reais(precoDe(p)) : 'consulte o preço'}</span> · {estoqueRotulo(p, true)}</div>{qd && <div className="text-[10px] font-black text-emerald-400">▼ {reais(qd.de - qd.por)} (−{qd.pct.toFixed(1).replace('.', ',')}%) · era {reais(qd.de)}</div>}</div>
                                             <span className={`h-5 w-5 rounded-full border text-[11px] font-black flex items-center justify-center ${marcado ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-600 text-transparent'}`}>✓</span>
                                         </button>; })}
                                 </div>
@@ -12961,7 +13013,7 @@
                     {/* Portal no <body>: dentro da tela, o menu lateral e a barra de cima ficavam por cima. */}
                     {estudio && ReactDOM.createPortal(<EstudioArtes products={products} produtoFotos={produtoFotos} catalogoContatos={catalogoContatos} usuario={usuario} produtoInicial={estudio.produto} onFechar={() => setEstudio(null)} showMessage={showMessage} />, document.body)}
                     {avisoSoPc && ReactDOM.createPortal(<EstudioSoPcAviso onFechar={() => setAvisoSoPc(false)} />, document.body)}
-                    {destaque && ReactDOM.createPortal(<DestaqueSemanaModal iniciais={preCatalogo && preCatalogo.destaque ? preCatalogo.codigos : null} products={products} produtoFotos={produtoFotos} catalogoContatos={catalogoContatos} onFechar={() => setDestaque(false)} showMessage={showMessage} />, document.body)}
+                    {destaque && ReactDOM.createPortal(<DestaqueSemanaModal novidades={destaque === 'novidades'} iniciais={destaque !== 'novidades' && preCatalogo && preCatalogo.destaque ? preCatalogo.codigos : null} products={products} produtoFotos={produtoFotos} catalogoContatos={catalogoContatos} onFechar={() => setDestaque(false)} showMessage={showMessage} />, document.body)}
                     {comparar && ReactDOM.createPortal(<CompararMarcasModal products={products} produtoFotos={produtoFotos} inicial={comparar.produto} catalogoContatos={catalogoContatos} onFechar={() => setComparar(null)} showMessage={showMessage} />, document.body)}
                     {detalheProduto && !crop && ReactDOM.createPortal(<ProdutoDetalheModal
                         produto={detalheProduto}
@@ -13091,6 +13143,7 @@
                                 {qtdPedidos > 0 && <button onClick={() => { setSoPedidos(v => !v); setModoSugestoes(false); setModoCatalogo(false); }} className={`px-4 py-2 rounded-xl font-bold text-sm transition-colors ${soPedidos ? 'bg-slate-900 text-white' : 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm'}`}>{soPedidos ? '✕ Ver todos' : '🙋 Pedidos de troca (' + qtdPedidos + ')'}</button>}
                                 {pendentesFoto.length > 0 && <button onClick={() => { setModoSugestoes(v => !v); setModoCatalogo(false); }} className={`px-4 py-2 rounded-xl font-bold text-sm transition-colors ${modoSugestoes ? 'bg-slate-900 text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'}`}>{modoSugestoes ? '✕ Fechar sugestões' : '📸 Escolher fotos (' + pendentesFoto.length + ')'}</button>}
                                 <button onClick={() => setDestaque(true)} className="px-4 py-2 rounded-xl font-bold text-sm bg-gradient-to-r from-red-700 to-red-500 text-white shadow-sm">🏆 Destaque do Dia</button>
+                                <button onClick={() => setDestaque('novidades')} className="px-4 py-2 rounded-xl font-bold text-sm bg-gradient-to-r from-emerald-700 to-emerald-500 text-white shadow-sm">🆕 Novidades</button>
                                 <button onClick={() => setEditandoRodape(true)} className="px-4 py-2 rounded-xl font-bold text-sm bg-slate-100 text-slate-700 hover:bg-slate-200">📇 Meus contatos{!(catalogoContatos || []).length && <span className="ml-1 text-[10px] font-black bg-amber-400 text-slate-950 rounded px-1.5 py-0.5">cadastrar</span>}</button>
                                 <button onClick={() => setComparar({ produto: null })} className="px-4 py-2 rounded-xl font-bold text-sm bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm">⚖️ Comparar marcas</button>
                                 <button onClick={() => abrirEstudio(null)} className="px-4 py-2 rounded-xl font-bold text-sm bg-gradient-to-r from-fuchsia-600 to-violet-600 text-white shadow-sm">🎨 Estúdio de artes <span className="ml-1 text-[10px] font-black bg-white/20 rounded px-1.5 py-0.5">PC</span></button>
@@ -16501,11 +16554,15 @@
 
             // 🎯 Valor Máximo de Venda — preço fixo por produto (R$). Compartilhado na nuvem;
             // window.__valorMaximo é lido direto por checkDiscountRules (funciona em Resumo, Zap, Disparos, etc.).
+            // v2.73.0: vale até a TABELA mudar o preço do item. `bases[code] = { v: preço fixo, p: preço da tabela
+            // na hora }`; `desativados[code]` = o que caiu (alimenta o AvisoPrecoFixoDesativado).
             const [valorMaximo, setValorMaximo] = useState({});
+            const [vmDesativados, setVmDesativados] = useState({});
             useEffect(() => {
                 const unsub = db.collection('system_data').doc('valor_maximo').onSnapshot(d => {
                     const v = (d && d.exists && d.data() && d.data().valores) || {};
                     setValorMaximo(v);
+                    setVmDesativados((d && d.exists && d.data() && d.data().desativados) || {});
                     window.__valorMaximo = v;
                 }, () => {});
                 return () => unsub();
@@ -16515,8 +16572,42 @@
                 const val = (valor == null) ? firebase.firestore.FieldValue.delete() : Math.round(Number(valor) * 100) / 100;
                 // atualização otimista (a nuvem confirma logo em seguida via onSnapshot)
                 setValorMaximo(v => { const n = { ...v }; if (valor == null) delete n[code]; else n[code] = val; window.__valorMaximo = n; return n; });
-                try { await db.collection('system_data').doc('valor_maximo').set({ valores: { [code]: val } }, { merge: true }); }
+                const del = firebase.firestore.FieldValue.delete();
+                const prod = valor == null ? null : (productsRef.current || []).find(p => String(p.code) === code);
+                const precoTab = prod ? Number(prod.originalPrice) || 0 : 0;
+                try { await db.collection('system_data').doc('valor_maximo').set({ valores: { [code]: val }, bases: { [code]: precoTab > 0 ? { v: val, p: precoTab } : del }, desativados: { [code]: del } }, { merge: true }); }
                 catch (e) { showMessage('Erro ao salvar valor máximo.', 'error'); }
+            };
+            // 🎯 Chamada por quem CARREGA a tabela (extensão, PDF ou "Enviar pra todos"): item com preço fixo cujo
+            // preço à vista mudou em relação à base perde o preço fixo; os outros continuam. Item que não veio na
+            // tabela não conta como mudança. Preço fixo antigo (sem base) compara com o último preço conhecido.
+            // ⚠️ set+merge com mapa VAZIO apaga o mapa inteiro na nuvem — por isso só entra o que tem conteúdo.
+            const conferirValorMaximoTabela = async (novos, anteriores) => {
+                const ref = db.collection('system_data').doc('valor_maximo');
+                let d = null;
+                try { d = await ref.get(); } catch (e) { await new Promise(r => setTimeout(r, 5000)); try { d = await ref.get(); } catch (e2) { return; } }
+                const dados = (d && d.exists && d.data()) || {}, valores = dados.valores || {}, bases = dados.bases || {};
+                const mapaNovo = new Map((novos || []).map(p => [String(p.code), p])), mapaAntes = new Map((anteriores || []).map(p => [String(p.code), p]));
+                const del = firebase.firestore.FieldValue.delete(), upValores = {}, upBases = {}, upDes = {}, em = Date.now();
+                Object.keys(valores).forEach(code => {
+                    const np = mapaNovo.get(code), depois = np ? Number(np.originalPrice) || 0 : 0, fixo = Number(valores[code]) || 0;
+                    if (!(depois > 0) || !(fixo > 0)) return;
+                    const b = bases[code], temBase = b && Number(b.v) === fixo && Number(b.p) > 0;
+                    const antes = temBase ? Number(b.p) : Number((mapaAntes.get(code) || {}).originalPrice) || 0;
+                    if (antes > 0 && Math.abs(antes - depois) >= 0.009) {
+                        upValores[code] = del; upBases[code] = del;
+                        upDes[code] = { code, name: np.name || '', fixo, antes, depois, em };
+                    } else if (!temBase) upBases[code] = { v: fixo, p: depois };
+                });
+                const up = {};
+                if (Object.keys(upValores).length) { up.valores = upValores; up.desativados = upDes; }
+                if (Object.keys(upBases).length) up.bases = upBases;
+                if (!Object.keys(up).length) return;
+                if (up.valores) {
+                    setValorMaximo(v => { const n = { ...v }; Object.keys(upValores).forEach(c => delete n[c]); window.__valorMaximo = n; return n; });
+                    setVmDesativados(x => ({ ...x, ...upDes }));
+                }
+                try { await ref.set(up, { merge: true }); } catch (e) { showMessage('Não consegui atualizar os preços fixos na nuvem.', 'error'); }
             };
 
             // 🚫 Grupos sem desconto por um tempo — compartilhado na nuvem; window.__bloqueioDesconto é
@@ -16891,7 +16982,7 @@
                     case 'credits': return <CreditsScreen />;
                     case 'changelog': return <AtualizacoesScreen />;
                     case 'profile': return <ProfileAdminScreen user={user} showMessage={showMessage} setActiveRoute={setActiveRoute} />;
-                    case 'pdf': return <PdfScreen key={tabelaNonce} user={user} products={products} setProducts={setProducts} showMessage={showMessage} listaNegra={listaNegra} toggleListaNegra={toggleListaNegra} valorMaximo={valorMaximo} setValorMaximoProduto={setValorMaximoProduto} setActiveRoute={setActiveRoute} />;
+                    case 'pdf': return <PdfScreen key={tabelaNonce} user={user} products={products} setProducts={setProducts} showMessage={showMessage} listaNegra={listaNegra} toggleListaNegra={toggleListaNegra} valorMaximo={valorMaximo} setValorMaximoProduto={setValorMaximoProduto} conferirValorMaximoTabela={conferirValorMaximoTabela} setActiveRoute={setActiveRoute} />;
                     case 'cardapio': return <CardapioScreen products={products} produtoFotos={produtoFotos} showMessage={showMessage} catalogoContatos={catalogoContatos} salvarCatalogoContatos={salvarCatalogoContatos} usuario={user} />;
                     case 'resumo': return <ResumoScreen key={resumoNonce} products={products} showMessage={showMessage} clients={clients} user={user} setActiveRoute={setActiveRoute} />;
                     case 'fila': return <FilaScreen showMessage={showMessage} setActiveRoute={setActiveRoute} products={products} clients={clients} user={user} />;
@@ -16920,6 +17011,7 @@
                     {messageBox && <CustomMessageBox {...messageBox} onClose={() => setMessageBox(null)} />}
                     <AvisoFilaSaida />
                     <AvisoBloqueioDesconto bloqueio={bloqueioDesconto} />
+                    <AvisoPrecoFixoDesativado desativados={vmDesativados} />
                     {siteUpdate && <SiteUpdateModal siteUpdate={siteUpdate} onAtualizar={atualizarSiteAgora} />}
                     {conferenciaPrecosItens && <ConferenciaPrecosWizard itens={conferenciaPrecosItens} clients={clients} onClose={() => setConferenciaPrecosItens(null)} showMessage={showMessage} />}
 
