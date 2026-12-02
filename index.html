@@ -502,7 +502,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 292;
+        const APP_BUILD_VERSION = 293;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -9798,6 +9798,9 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.72.2', data: '02/12/2026', areas: ['site', 'app'], itens: [
+                '⚠️ Letras miúdas nas artes de oferta (Ofertas do Dia, Destaque do Dia e Oferta do Dia): imagens meramente ilustrativas, preços sujeitos a alteração e erro de digitação, estoque limitado e pesos aproximados',
+            ] },
             { versao: '2.72.1', data: '01/12/2026', areas: ['site', 'app'], itens: [
                 '🐖 Bandas suínas com descrição certa: TRADICIONAL = completa (sem cabeça, com paleta e pernil), JUDEU = sem paleta, MINEIRA = sem paleta e sem pernil. A etiqueta da foto e das artes também mostra o tipo',
             ] },
@@ -10938,11 +10941,26 @@
             { id: 16, label: '16 itens', cols: 4, rows: 4 },
             { id: 32, label: '32 itens', cols: 4, rows: 8 },
         ];
+        // ⚠️ v2.72.2 (pedido do Bruno, 02/12/2026): letras miúdas nas artes de oferta (imagem, preço, estoque, peso).
+        const AVISOS_ARTE = [
+            '*Imagens meramente ilustrativas: embalagem, corte, cor e apresentação podem não corresponder ao produto entregue.',
+            'Preços sujeitos a alteração sem aviso prévio e a correção de erros de digitação. Confirme com seu vendedor antes de fechar.',
+            'Estoque limitado e sujeito à disponibilidade no momento do pedido. Pesos aproximados.'
+        ];
+        const desenharAvisosArte = (ctx, W, y, cor, familia) => {
+            ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = cor;
+            AVISOS_ARTE.forEach((txt, i) => {
+                let fs = 15; ctx.font = `600 ${fs}px ${familia}`;
+                while (ctx.measureText(txt).width > W - 72 && fs > 11) { fs -= 0.5; ctx.font = `600 ${fs}px ${familia}`; }
+                ctx.fillText(txt, W / 2, y + i * 20);
+            });
+            ctx.restore();
+        };
         // Gera UMA página (imagem 1080x1920). Se produtosSelecionados tiver mais itens que o preset
         // comporta, quem chama (gerarCatalogo no CardapioScreen) já divide em várias páginas antes.
         const gerarCatalogoImagem = async (produtosPagina, thumbsMap, contatos, preset, paginaInfo, natal) => { // 🎄 v2.71.1: natal = fundo verde, neve, luzes
             const W = 1080, H = 1920, PAD = 32;
-            const HEADER_H = 170, FOOTER_H = 110, DISCLAIMER_H = 46;
+            const HEADER_H = 170, FOOTER_H = 110, DISCLAIMER_H = 92;
             const { cols, rows } = preset;
             const gridX = PAD, gridY = HEADER_H;
             const gridW = W - PAD * 2, gridH = H - HEADER_H - FOOTER_H - DISCLAIMER_H;
@@ -11019,10 +11037,8 @@
                 ctx.textAlign = 'left';
             }
 
-            // avisinho — preço muda todo dia
-            ctx.fillStyle = natal ? '#dcfce7' : '#78350f'; ctx.font = '13px system-ui, sans-serif'; ctx.textAlign = 'center';
-            ctx.fillText('*Preços sujeitos a alteração diária. Confirme com seu vendedor.', W / 2, gridY + gridH + 28);
-            ctx.textAlign = 'left';
+            // letras miúdas: imagem ilustrativa, preço e estoque
+            desenharAvisosArte(ctx, W, gridY + gridH + 37, natal ? '#dcfce7' : '#78350f', 'system-ui, sans-serif');
 
             // rodapé fixo (contato)
             const footerY = H - FOOTER_H;
@@ -11414,7 +11430,7 @@
         // preta e "consulte seu representante". Sem cartões nem descrição.
         const gerarFichaProduto = async ({ produto: p, fotos, info, mostrarPreco, contatos, natal }) => {
             const ESC = natal ? '#14532d' : '#0f172a'; // 🎄 v2.71.0: tema de Natal
-            const W = 1080, H = 1350, M = 36;
+            const W = 1080, H = 1422, M = 36, HR = H - 72; // HR = base do rodapé; abaixo, as letras miúdas
             const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
             const ctx = cv.getContext('2d');
             const fonte = (peso, tam, fam) => `${peso} ${tam}px ${fam || 'Montserrat'}, "Segoe UI", system-ui, sans-serif`;
@@ -11433,7 +11449,7 @@
             ctx.fillStyle = natal ? '#fbbf24' : '#facc15'; ctx.font = fonte(400, 136, 'Anton'); ctx.fillText(natal ? 'NATAL' : 'DIA', M + 36, 224);
             let logo = null; try { logo = await carregarImagemCanvas(FRIGANSO_LOGO_BRANCO_PNG); const lh = 180, lw = logo.width * lh / logo.height; ctx.drawImage(logo, W - M - lw - 20, 42, lw, lh); } catch (e) {}
             // painel branco
-            const pTop = 262, pBot = H - 150, PX = M + 24, PW = W - M * 2 - 48;
+            const pTop = 262, pBot = HR - 150, PX = M + 24, PW = W - M * 2 - 48;
             ret(M, pTop, W - M * 2, pBot - pTop, 36, '#ffffff');
             ctx.font = fonte(800, 22); const sel = 'CÓDIGO ' + p.code; const sw = ctx.measureText(sel).width + 48; ret(W - M - 24 - sw, pTop + 22, sw, 48, 24, ESC); ctx.fillStyle = '#fff'; ctx.fillText(sel, W - M - 24 - sw + 24, pTop + 54);
             ctx.font = fonte(800, 20); ctx.fillStyle = '#b91c1c'; ctx.fillText(comPreco ? 'Preço final por ' + String(p.unidade || 'kg').replace(/\s*\[.*\]/, '').toLowerCase() : 'Consulte o preço de hoje', PX + 4, pTop + 54);
@@ -11517,9 +11533,10 @@
                 ctx.textAlign = 'left';
             }
             // rodapé da empresa (igual ao Destaque do Dia)
-            if (logo) { const lh = 115; ctx.drawImage(logo, M + 6, H - 138, lh * logo.width / logo.height, lh); }
-            ctx.fillStyle = '#fff'; ctx.font = fonte(700, 24); ctx.fillText(DESTAQUE_RODAPE_EMPRESA[0], M + 170, H - 82);
-            ctx.font = fonte(800, 26); ctx.fillText(DESTAQUE_RODAPE_EMPRESA[1], M + 170, H - 40);
+            if (logo) { const lh = 115; ctx.drawImage(logo, M + 6, HR - 138, lh * logo.width / logo.height, lh); }
+            ctx.fillStyle = '#fff'; ctx.font = fonte(700, 24); ctx.fillText(DESTAQUE_RODAPE_EMPRESA[0], M + 170, HR - 82);
+            ctx.font = fonte(800, 26); ctx.fillText(DESTAQUE_RODAPE_EMPRESA[1], M + 170, HR - 40);
+            desenharAvisosArte(ctx, W, HR + 10, 'rgba(255,255,255,0.9)', 'Montserrat, "Segoe UI", sans-serif');
             return cv;
         };
         // ═══ ⚖️ COMPARAR MARCAS (v2.60.0 — pedido 24/11/2026) ════════════════════════════════════════
@@ -11744,7 +11761,7 @@
             const ESC = natal ? '#14532d' : '#0f172a'; // 🎄 v2.71.0: tema de Natal (verde, neve, luzes, título OFERTAS DE NATAL)
             // Altura acompanha o nº de fileiras (com 2 produtos não sobra um painel branco vazio).
             const fileiras = Math.max(1, Math.ceil((Math.min(8, itens.length) + 1) / 3));
-            const W = 1080, H = Math.min(1528, 310 + 92 + fileiras * 340 - 20 + 24 + 150), M = 36;
+            const W = 1080, H = Math.min(1528, 310 + 92 + fileiras * 340 - 20 + 24 + 150) + 72, M = 36, HR = H - 72; // HR = base do rodapé; abaixo, as letras miúdas
             const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
             const F = (p, t, fam) => `${p} ${t}px ${fam || 'Montserrat'}, "Segoe UI", sans-serif`;
             const rr = (X, Y, w, h, r, cor) => { roundRectPath(x, X, Y, w, h, r); x.fillStyle = cor; x.fill(); };
@@ -11758,7 +11775,7 @@
             x.fillStyle = '#ffffff'; x.font = F(400, 84, 'Anton'); x.fillText((titulo1 || (natal ? 'OFERTAS DE' : 'DESTAQUE DO')).toUpperCase().slice(0, 18), M + 40, 128);
             x.fillStyle = natal ? '#fbbf24' : '#facc15'; x.font = F(400, 150, 'Anton'); x.fillText((titulo2 || (natal ? 'NATAL' : 'DIA')).toUpperCase().slice(0, 9), M + 36, 262);
             let logo = null; try { logo = await carregarImagemCanvas(FRIGANSO_LOGO_BRANCO_PNG); const lh = 210, lw = logo.width * lh / logo.height; x.drawImage(logo, W - M - lw - 20, 48, lw, lh); } catch (e) {}
-            const pTop = 310, pBot = H - 150; rr(M, pTop, W - M * 2, pBot - pTop, 36, '#ffffff');
+            const pTop = 310, pBot = HR - 150; rr(M, pTop, W - M * 2, pBot - pTop, 36, '#ffffff');
             x.font = F(800, 22); const sel = natal ? '🎄 OFERTAS ESPECIAIS DE NATAL' : 'CATÁLOGO DE OFERTAS DO DIA'; const sw = x.measureText(sel).width + 48; rr(W - M - 24 - sw, pTop + 22, sw, 48, 24, ESC); x.fillStyle = '#fff'; x.fillText(sel, W - M - 24 - sw + 24, pTop + 54);
             x.font = F(800, 20); x.fillStyle = '#b91c1c'; x.fillText('Preços finais por kg', M + 28, pTop + 54);
             const lista = itens.slice(0, 8); const n = lista.length + 1, rows = Math.max(1, Math.ceil(n / 3));
@@ -11790,9 +11807,10 @@
                 x.font = F(900, 48); x.fillStyle = '#fff'; const wi = x.measureText(int).width; const bx = X + cw / 2 - (wi + 56) / 2 + 14; x.fillText(int, bx, by + 48);
                 x.font = F(900, 22); x.fillText(',' + dec, bx + wi + 2, by + 28); x.fillStyle = '#facc15'; x.font = F(800, 15); x.fillText('/' + String(it.un || 'kg').toUpperCase(), bx + wi + 4, by + 50);
             }
-            if (logo) { const lh = 115; x.drawImage(logo, M + 6, H - 138, lh * logo.width / logo.height, lh); }
-            x.fillStyle = '#fff'; x.font = F(700, 24); x.fillText(DESTAQUE_RODAPE_EMPRESA[0], M + 170, H - 82);
-            x.font = F(800, 26); x.fillText(DESTAQUE_RODAPE_EMPRESA[1], M + 170, H - 40);
+            if (logo) { const lh = 115; x.drawImage(logo, M + 6, HR - 138, lh * logo.width / logo.height, lh); }
+            x.fillStyle = '#fff'; x.font = F(700, 24); x.fillText(DESTAQUE_RODAPE_EMPRESA[0], M + 170, HR - 82);
+            x.font = F(800, 26); x.fillText(DESTAQUE_RODAPE_EMPRESA[1], M + 170, HR - 40);
+            desenharAvisosArte(x, W, HR + 10, 'rgba(255,255,255,0.9)', 'Montserrat, "Segoe UI", sans-serif');
             return cv;
         };
         const DestaqueSemanaModal = ({ products, produtoFotos, catalogoContatos, onFechar, showMessage, iniciais }) => {

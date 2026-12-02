@@ -1169,6 +1169,9 @@ atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Cat�
 - Regra do Bruno: TRADICIONAL = completa (sem cabeça, com paleta e pernil); JUDEU = sem paleta; MINEIRA = sem paleta e sem pernil.
 - DESCRICOES_TIPO ganhou 3 entradas no topo (exigem BANDA no nome, pra "LING. MINEIRA" não cair; e vêm antes do PERNIL). atosDoProduto.corte vira "Banda judeu · sem paleta" etc. (etiqueta da foto e das artes). Códigos: 2701/2704 tradicional, 2702 judeu, 2713 mineira.
 
+## ⚠️ v2.72.2 (02/12/2026) — Letras miúdas nas artes
+- `AVISOS_ARTE` + `desenharAvisosArte` (antes de gerarCatalogoImagem): 3 linhas no rodapé do catálogo Ofertas do Dia, do Destaque e da Oferta do Dia. Destaque/Oferta ficaram 72px mais altos (`HR` = base do rodapé).
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores
