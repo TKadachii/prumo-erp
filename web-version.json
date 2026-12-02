@@ -1,10 +1,8 @@
 {
-    "version":  294,
-    "versao":  "2.73.0",
+    "version":  295,
+    "versao":  "2.73.1",
     "data":  "02/12/2026",
     "itens":  [
-                  "🎯 Preço fixo (Valor Máximo): agora vale até a TABELA mudar o preço do item. Quando muda, o preço fixo é desativado e aparece um aviso pra todo mundo com o preço antigo e o novo",
-                  "🆕 Novidades: botão novo no Catálogo, ao lado do Destaque do Dia. Monta o panfleto PRODUTOS NOVOS só com o que entrou há pouco (item ainda sem preço sai como CONSULTE O PREÇO)",
-                  "🧈 Manteiga com sal PAZZONI 200g (0351) adiantada no Catálogo, com foto e descrição, até entrar na tabela"
+                  "📐 Novidades e Destaque do Dia agora ajustam o tamanho pela quantidade: 1 item sai grande igual à Oferta do Dia, 2 a 4 saem em cartões grandes e 5 a 8 em três colunas, sem espaço vazio"
               ]
 }

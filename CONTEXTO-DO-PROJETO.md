@@ -1176,6 +1176,9 @@ atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Cat�
 - `system_data/valor_maximo`: além de `valores`, tem `bases[code]={v,p}` (preço fixo e preço da tabela na hora) e `desativados[code]`. `conferirValorMaximoTabela` roda só em quem CARREGA a tabela (ou reenvia); item que não veio não conta. `AvisoPrecoFixoDesativado` mostra uma vez por aparelho (7 dias).
 - `novidadeEm` (AAAA-MM-DD) nos produtos: mesclarTabela marca item nunca visto. `DestaqueSemanaModal novidades` = últimos 15 dias ou ausente da tabela de ~7 dias atrás; aceita item adiantado sem preço (`ativo:false`, `originalPrice:0`), ex.: 0351 Manteiga Pazzoni.
 
+## 📐 v2.73.1 (02/12/2026) — Panfleto ajusta pela quantidade
+- `gerarDestaqueSemana`: 2-4 itens = 2 colunas, 5-8 = 3; o cartão é desenhado em medida base e escalado (`esc`). 1 item só = `gerarFichaProduto` (`novidade`, `nome`, `validadeAte`, `semDesconto`).
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores
