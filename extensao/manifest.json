@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Prumo ERP - Resumo Rápido",
-  "version": "2.73.296",
-  "version_name": "2.73.2 - build 296",
+  "version": "2.73.297",
+  "version_name": "2.73.3 - build 297",
   "description": "Lê o pedido do SPAmov para o Resumo, lança pedidos montados no app e dispara campanhas de WhatsApp sozinho.",
   "icons": {
     "16": "icon16.png",

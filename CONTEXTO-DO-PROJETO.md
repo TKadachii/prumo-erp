@@ -1182,6 +1182,10 @@ atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Cat�
 ## 🧹 v2.73.2 (02/12/2026) — Sem código na arte
 - `gerarFichaProduto` não desenha mais o selo CÓDIGO (pedido do Bruno).
 
+## v2.73.3 — sem "preço final" nas artes
+- Bruno achou agressivo: removidos o selo PREÇO FINAL dos cards, o rótulo da Oferta do Dia e o "Preços finais por kg" das Novidades. Cards de novidade mostram NOVO!.
+- nomeAmigavel troca C/SAL→COM SAL e S/SAL→SEM SAL antes de quebrar o nome (a barra cortava o nome e sumia a marca).
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores
