@@ -1,8 +1,8 @@
 {
-    "version":  295,
-    "versao":  "2.73.1",
+    "version":  296,
+    "versao":  "2.73.2",
     "data":  "02/12/2026",
     "itens":  [
-                  "📐 Novidades e Destaque do Dia agora ajustam o tamanho pela quantidade: 1 item sai grande igual à Oferta do Dia, 2 a 4 saem em cartões grandes e 5 a 8 em três colunas, sem espaço vazio"
+                  "🧹 A Oferta do Dia e o Produto Novo não mostram mais o código do produto na imagem"
               ]
 }

@@ -1179,6 +1179,9 @@ atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Cat�
 ## 📐 v2.73.1 (02/12/2026) — Panfleto ajusta pela quantidade
 - `gerarDestaqueSemana`: 2-4 itens = 2 colunas, 5-8 = 3; o cartão é desenhado em medida base e escalado (`esc`). 1 item só = `gerarFichaProduto` (`novidade`, `nome`, `validadeAte`, `semDesconto`).
 
+## 🧹 v2.73.2 (02/12/2026) — Sem código na arte
+- `gerarFichaProduto` não desenha mais o selo CÓDIGO (pedido do Bruno).
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores
