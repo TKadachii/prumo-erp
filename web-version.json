@@ -1,9 +1,8 @@
 {
-    "version":  297,
-    "versao":  "2.73.3",
-    "data":  "02/12/2026",
+    "version":  298,
+    "versao":  "2.74.0",
+    "data":  "03/12/2026",
     "itens":  [
-                  "✂️ Saiu o \"preço final\" das artes (selo dos cards, Oferta do Dia e Novidades) — agora só o preço, sem pressão",
-                  "🧈 Nomes com \"C/SAL\" (ex.: Manteiga Pazzoni) aparecem inteiros na arte, com a marca"
+                  "🖼️ Novo pedido: botão Catálogo no Mandar pro cliente — monta o catálogo com foto só dos itens do pedido, com o mesmo preço do orçamento, pronto pra enviar ou baixar"
               ]
 }
