@@ -1,8 +1,8 @@
 {
-    "version":  298,
-    "versao":  "2.74.0",
+    "version":  299,
+    "versao":  "2.74.1",
     "data":  "03/12/2026",
     "itens":  [
-                  "🖼️ Novo pedido: botão Catálogo no Mandar pro cliente — monta o catálogo com foto só dos itens do pedido, com o mesmo preço do orçamento, pronto pra enviar ou baixar"
+                  "🏆 O botão do Novo pedido agora abre o Destaque do Dia com os itens do pedido já marcados (preço à vista, seu cartão de representante; 1 item sai na Oferta do Dia grande) — saiu a arte antiga de catálogo"
               ]
 }

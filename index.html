@@ -502,7 +502,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 298;
+        const APP_BUILD_VERSION = 299;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -9835,6 +9835,9 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.74.1', data: '03/12/2026', areas: ['site', 'app'], itens: [
+                '🏆 O botão do Novo pedido agora abre o Destaque do Dia com os itens do pedido já marcados (preço à vista, seu cartão de representante; 1 item sai na Oferta do Dia grande) — saiu a arte antiga de catálogo'
+            ] },
             { versao: '2.74.0', data: '03/12/2026', areas: ['site', 'app'], itens: [
                 '🖼️ Novo pedido: botão Catálogo no Mandar pro cliente — monta o catálogo com foto só dos itens do pedido, com o mesmo preço do orçamento, pronto pra enviar ou baixar'
             ] },
@@ -11886,14 +11889,14 @@
             desenharAvisosArte(x, W, HR + 10, 'rgba(255,255,255,0.9)', 'Montserrat, "Segoe UI", sans-serif');
             return cv;
         };
-        const DestaqueSemanaModal = ({ products, produtoFotos, catalogoContatos, onFechar, showMessage, iniciais, novidades }) => {
+        const DestaqueSemanaModal = ({ products, produtoFotos, catalogoContatos, onFechar, showMessage, iniciais, novidades, aVistaInicial }) => {
             // validade padrão: 1 dia (hoje → amanhã), pedido do Bruno 25/11/2026. Data LOCAL (toISOString é UTC e virava o dia depois das 21h).
             const hoje = new Date(); const fim = new Date(); fim.setDate(fim.getDate() + 1);
             const dd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
             const [codigos, setCodigos] = useState(() => (iniciais || []).map(String).slice(0, 8));
             const [busca, setBusca] = useState('');
             const [de, setDe] = useState(dd(hoje)); const [ate, setAte] = useState(dd(fim));
-            const [aVista, setAVista] = useState(false);
+            const [aVista, setAVista] = useState(!!aVistaInicial); // v2.74.1: vindo do Novo pedido já sai com o preço à vista, igual ao orçamento
             // v2.68.0: panfleto sem os contatos do vendedor — pra outro vendedor da Friganso poder repassar
             const [semContatos, setSemContatos] = useState(false);
             const [natal, setNatal] = useState(() => temaNatalDisponivel()); // 🎄 v2.71.0: já vem ligado de 1 a 25/12
@@ -14298,66 +14301,7 @@
         };
 
         // ===== FAZER PEDIDO: monta o pedido e manda a extensão lançar no SPAmov =====
-        // 🖼️ v2.74.0 (pedido do Bruno, 03/12/2026): catálogo com foto só dos itens do pedido/orçamento,
-        // direto do "Mandar pro cliente" do Novo pedido. Usa o mesmo desenho do Catálogo (gerarCatalogoImagem).
-        const CatalogoPedidoModal = ({ produtos, contatos, onFechar, showMessage }) => {
-            const [urls, setUrls] = useState(null); const [pg, setPg] = useState(0); const [erro, setErro] = useState('');
-            useEffect(() => {
-                let vivo = true; const feitas = [];
-                (async () => {
-                    try {
-                        const lista = produtos.filter(p => !produtoForaTabelaHoje(p));
-                        const fora = produtos.length - lista.length;
-                        if (fora) showMessage(`${fora} item(ns) fora da tabela de hoje ficaram fora do catálogo (sem preço de hoje).`, 'error');
-                        if (!lista.length) { setErro('Nenhum item do pedido está na tabela de hoje.'); return; }
-                        const n = lista.length;
-                        const preset = CATALOGO_PRESETS.find(p => p.id === (n <= 4 ? 4 : n <= 8 ? 8 : 16));
-                        const porPagina = preset.cols * preset.rows;
-                        const pares = await Promise.all(lista.map(p => db.collection('produto_fotos_thumbs').doc(String(p.code)).get()
-                            .then(d => [String(p.code), d.exists ? d.data().thumb : null]).catch(() => [String(p.code), null])));
-                        const thumbs = Object.fromEntries(pares);
-                        const total = Math.ceil(n / porPagina);
-                        for (let i = 0; i < total; i++) {
-                            const canvas = await gerarCatalogoImagem(lista.slice(i * porPagina, (i + 1) * porPagina), thumbs, contatos || [], preset, { atual: i + 1, total }, temaNatalDisponivel());
-                            const u = await new Promise(res => canvas.toBlob(b => res(b ? URL.createObjectURL(b) : null), 'image/png'));
-                            if (u) feitas.push(u);
-                        }
-                        if (vivo) feitas.length ? setUrls(feitas) : setErro('Não consegui montar o catálogo.');
-                    } catch (e) { if (vivo) setErro('Erro ao montar o catálogo.'); }
-                })();
-                return () => { vivo = false; feitas.forEach(u => URL.revokeObjectURL(u)); };
-            }, []);
-            const nomeArq = i => `catalogo-pedido-${diaStrGlobal(new Date())}-${i + 1}.png`;
-            const baixar = i => { const a = document.createElement('a'); a.href = urls[i]; a.download = nomeArq(i); a.click(); };
-            const enviar = async () => {
-                try {
-                    const files = await Promise.all(urls.map(async (u, i) => new File([await (await fetch(u)).blob()], nomeArq(i), { type: 'image/png' })));
-                    if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files }); return; }
-                    if (urls.length === 1 && navigator.clipboard && window.ClipboardItem) { await navigator.clipboard.write([new ClipboardItem({ 'image/png': files[0] })]); showMessage('Imagem copiada! É só colar no WhatsApp do cliente. 📋', 'success'); return; }
-                    urls.forEach((_, i) => baixar(i)); showMessage('Catálogo baixado! 📥', 'success');
-                } catch (e) { if (e && e.name !== 'AbortError') urls.forEach((_, i) => baixar(i)); }
-            };
-            return ReactDOM.createPortal(
-                <div className="fixed inset-0 z-[999] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3" onClick={onFechar}>
-                    <div className="bg-white rounded-3xl p-4 max-w-md w-full max-h-[94vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-                        <div className="flex items-center justify-between mb-3">
-                            <span className="font-black text-slate-800">🖼️ Catálogo do pedido{urls && urls.length > 1 ? ` · pág. ${pg + 1}/${urls.length}` : ''}</span>
-                            <button onClick={onFechar} className="h-8 w-8 rounded-full bg-slate-100 text-slate-500 text-lg">×</button>
-                        </div>
-                        {erro ? <p className="text-sm text-rose-600 font-bold text-center py-10">{erro}</p>
-                            : !urls ? <p className="text-sm text-slate-500 font-bold text-center py-16">Montando o catálogo com as fotos... ⏳</p>
-                            : <>
-                                <img src={urls[pg]} alt="Catálogo do pedido" className="w-full rounded-xl border border-slate-200" />
-                                {urls.length > 1 && <div className="flex justify-center gap-2 mt-2">{urls.map((_, i) => <button key={i} onClick={() => setPg(i)} className={`h-2.5 w-8 rounded-full ${i === pg ? 'bg-emerald-600' : 'bg-slate-200'}`} />)}</div>}
-                                <div className="grid grid-cols-2 gap-2 mt-3">
-                                    <button onClick={enviar} className="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black">📤 Enviar / copiar</button>
-                                    <button onClick={() => urls.forEach((_, i) => baixar(i))} className="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-black">⬇️ Baixar{urls.length > 1 ? ` (${urls.length})` : ''}</button>
-                                </div>
-                            </>}
-                    </div>
-                </div>, document.body);
-        };
-        const FazerPedidoScreen = ({ products, clients, user, showMessage, catalogoContatos }) => {
+        const FazerPedidoScreen = ({ products, clients, user, showMessage, catalogoContatos, produtoFotos }) => {
             // Histórico de compras carrega SÓ aqui (quando abre o Fazer Pedido), não no boot do app
             const [purchases, setPurchases] = useState([]);
             useEffect(() => {
@@ -14615,13 +14559,16 @@
             const abrirCatalogoPedido = () => {
                 const vistos = new Set(); const prods = [];
                 itens.filter(i => Number(i.qty) > 0).forEach(i => { const c = String(i.code); if (vistos.has(c)) return; vistos.add(c); const p = products.find(x => String(x.code) === c); if (p) prods.push(p); });
-                if (!prods.length) { showMessage(products.length ? 'Nenhum item do pedido está na tabela de hoje.' : 'Abra a Tabela do Dia primeiro pra ter os preços.', 'error'); return; }
-                setCatalogoPedido(prods);
+                const hoje = prods.filter(p => !produtoForaTabelaHoje(p));
+                if (!hoje.length) { showMessage(products.length ? 'Nenhum item do pedido está na tabela de hoje.' : 'Abra a Tabela do Dia primeiro pra ter os preços.', 'error'); return; }
+                if (hoje.length < prods.length) showMessage((prods.length - hoje.length) + ' item(ns) fora da tabela de hoje ficaram de fora da arte.', 'error');
+                else if (hoje.length > 8) showMessage('A arte cabe até 8 produtos: marquei os 8 primeiros do pedido. Troque à vontade antes de gerar.', 'success');
+                setCatalogoPedido(hoje.map(p => String(p.code)));
             };
 
             return (
                 <div className="animate-in fade-in max-w-5xl mx-auto">
-                    {catalogoPedido && <CatalogoPedidoModal produtos={catalogoPedido} contatos={catalogoContatos} onFechar={() => setCatalogoPedido(null)} showMessage={showMessage} />}
+                    {catalogoPedido && ReactDOM.createPortal(<DestaqueSemanaModal iniciais={catalogoPedido} aVistaInicial products={products} produtoFotos={produtoFotos} catalogoContatos={catalogoContatos} onFechar={() => setCatalogoPedido(null)} showMessage={showMessage} />, document.body)}
                     {avisoPrecosPedido && <ModalConfirmarPrecos
                         itens={avisoPrecosPedido}
                         titulo="Confira estes preços antes de mandar ao cliente"
@@ -14822,7 +14769,7 @@
                     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                         <div className="p-3 sm:p-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2">
                             <h3 className="font-bold text-slate-800 flex items-center gap-2 whitespace-nowrap"><div className="h-5 w-5 text-emerald-600"><IconWhatsApp/></div> Mandar pro cliente</h3>
-                            <div className="flex gap-1.5 flex-shrink-0"><button onClick={abrirCatalogoPedido} disabled={!temItensValidos} title="Catálogo com foto dos itens do pedido" className="bg-white border-2 border-emerald-600 text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 px-3 py-2 rounded-xl text-xs font-bold shadow-sm transition-colors">🖼️ Catálogo</button><button onClick={copiarZapPedido} disabled={!temItensValidos} className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition-colors">📋 Copiar</button></div>
+                            <div className="flex gap-1.5 flex-shrink-0"><button onClick={abrirCatalogoPedido} disabled={!temItensValidos} title="Arte com foto dos itens do pedido (Destaque do Dia / Oferta do Dia)" className="bg-white border-2 border-emerald-600 text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 px-3 py-2 rounded-xl text-xs font-bold shadow-sm transition-colors">🖼️ Catálogo</button><button onClick={copiarZapPedido} disabled={!temItensValidos} className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition-colors">📋 Copiar</button></div>
                         </div>
                         <div className="prumo-message-stage p-4">
                             {temItensValidos ? (
@@ -17093,7 +17040,7 @@
                     case 'importarVendas': return isCapacitor ? <SoNoPcAviso titulo="Importar vendas" motivo="A importação lê os pedidos direto do SPAmov pela extensão do Chrome, que só existe no computador." /> : <RelatorioVendasScreen user={user} clients={clients} showMessage={showMessage} />;
                     case 'orcamentos': return <OrcamentosScreen products={products} showMessage={showMessage} activeRoute={activeRoute} listaNegra={listaNegra} />;
                     case 'disparos': return <DisparosScreen clients={clients} products={products} user={user} showMessage={showMessage} setActiveRoute={setActiveRoute} listaNegra={listaNegra} />;
-                    case 'pedido': return <FazerPedidoScreen products={products} clients={clients} user={user} showMessage={showMessage} catalogoContatos={catalogoContatos} />;
+                    case 'pedido': return <FazerPedidoScreen products={products} clients={clients} user={user} showMessage={showMessage} catalogoContatos={catalogoContatos} produtoFotos={produtoFotos} />;
                     case 'navegador': return isElectron ? null : <NavegadorScreen />;
                     case 'tutorial': return <TutorialScreen setActiveRoute={setActiveRoute} />;
                     case 'debug': return user.role === 'admin' ? <DebugScreen user={user} showMessage={showMessage} products={products} /> : <DashboardScreen user={user} showMessage={showMessage} />;

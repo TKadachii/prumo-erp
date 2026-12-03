@@ -1189,6 +1189,9 @@ atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Cat�
 ## v2.74.0 — catálogo do pedido
 - FazerPedidoScreen: botão 🖼️ Catálogo no Mandar pro cliente abre CatalogoPedidoModal (definido logo antes), que reusa gerarCatalogoImagem com os produtos do pedido (sem repetir, só os da tabela de hoje). Preset 4/8/16 pela quantidade, várias páginas acima de 16. Contatos vêm da prop catalogoContatos (passada no case 'pedido').
 
+## v2.74.1 — pedido abre o Destaque do Dia
+- Bruno não quis a arte antiga (gerarCatalogoImagem) no pedido: CatalogoPedidoModal foi apagado. O botão 🖼️ Catálogo do Novo pedido abre DestaqueSemanaModal com iniciais = códigos do pedido (só os da tabela de hoje, máx. 8) e aVistaInicial (prop nova, marca o preço à vista igual ao orçamento). FazerPedidoScreen recebe produtoFotos.
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores
