@@ -1192,6 +1192,13 @@ atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Cat�
 ## v2.74.1 — pedido abre o Destaque do Dia
 - Bruno não quis a arte antiga (gerarCatalogoImagem) no pedido: CatalogoPedidoModal foi apagado. O botão 🖼️ Catálogo do Novo pedido abre DestaqueSemanaModal com iniciais = códigos do pedido (só os da tabela de hoje, máx. 8) e aVistaInicial (prop nova, marca o preço à vista igual ao orçamento). FazerPedidoScreen recebe produtoFotos.
 
+## v2.75.0 (03/12/2026) — nomes nas artes, já vendidos no Destaque, estoque preservado
+
+- **Nomes só nas artes** (Ficha, Destaque/Natal/Novidades, Comparar marcas): `nomeArte(p)` expande as abreviações da tabela (PRES→Presunto, CONG→Congelado/Congelada pelo gênero, S/O→sem Osso…), corta peso/embalagem e põe a marca no fim. Tabelas `ARTE_PALAVRAS` / `ARTE_ADJ` / `ARTE_FEM` / `ARTE_MASC` / `ARTE_FORA`. A embalagem vira selo vermelho "CAIXA · APROX. 15 KG".
+  - ↩️ **Pra voltar como era (v2.74.1)**: trocar `const NOME_ARTE_COMPLETO = true` para `false` — volta ao `nomeAmigavel` e à linha cinza de embalagem.
+- `quebrarTexto`: a última linha agora recebe todas as palavras que cabem (antes ia 1 palavra + "…"). Nos cartões do Destaque o nome encolhe de 20 até 15px pra caber inteiro em 2 linhas.
+- **Destaque do Dia**: lê `purchases` (só do vendedor, sem devoluções) e marca "⭐ Você já vendeu · Nx · última dd/mm"; esses itens sempre vão pro topo de qualquer filtro/busca.
+- **Bug do estoque**: `mesclarTabela` montava os produtos novos sem `estoqueSpamov`/`kgUn`, então toda carga de tabela apagava o estoque lido do SPAmov. Agora copia do produto anterior.
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores
