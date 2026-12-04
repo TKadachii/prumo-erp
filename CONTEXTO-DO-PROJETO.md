@@ -1203,6 +1203,10 @@ atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Cat�
 
 - Bruno: na tabela **IND = individual** (não industrial), **ITF = interfoliado**, **ENV = envelopado**, **BDJ = bandeja** — são tipos de embalagem diferentes. `P/IND` continua sendo "para indústria". Ajustado em `ARTE_PALAVRAS`/`ARTE_FORA`.
 
+## v2.75.2 (04/12/2026) — mais abreviações (respostas do Bruno)
+
+- Bruno confirmou: DESC=descascado, GARG=garganta, TR=traseiro, P.A.=ponta de agulha, COMP=completa, RECH=recheado, BCO=branco, PARB=parboilizado, COND=condimento. A/B depois do corte = classificação (A melhor).
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores

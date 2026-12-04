@@ -1,8 +1,8 @@
 {
-    "version":  301,
-    "versao":  "2.75.1",
+    "version":  302,
+    "versao":  "2.75.2",
     "data":  "04/12/2026",
     "itens":  [
-                  "🏷️ Nomes nas artes: IND agora é \"Individual\" (não \"Industrial\"), ITF é \"Interfoliado\" e ENV aparece como \"Envelopado\""
+                  "🏷️ Nomes nas artes: DESC = Descascado, GARG = Garganta, TR = Traseiro, P.A. = Ponta de Agulha, COMP = Completa, RECH = Recheado, BCO = Branco, PARB = Parboilizado, COND = Condimento"
               ]
 }
