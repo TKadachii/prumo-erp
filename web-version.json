@@ -1,8 +1,8 @@
 {
-    "version":  302,
-    "versao":  "2.75.2",
+    "version":  303,
+    "versao":  "2.75.3",
     "data":  "04/12/2026",
     "itens":  [
-                  "🏷️ Nomes nas artes: DESC = Descascado, GARG = Garganta, TR = Traseiro, P.A. = Ponta de Agulha, COMP = Completa, RECH = Recheado, BCO = Branco, PARB = Parboilizado, COND = Condimento"
+                  "🏷️ Nomes nas artes: CG = Congelado, SP = sem Pele, e (A)/(M)/(L) da picanha viram \"Tipo A/M/L\" (qualidade), não mais marca"
               ]
 }

@@ -1207,6 +1207,10 @@ atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Cat�
 
 - Bruno confirmou: DESC=descascado, GARG=garganta, TR=traseiro, P.A.=ponta de agulha, COMP=completa, RECH=recheado, BCO=branco, PARB=parboilizado, COND=condimento. A/B depois do corte = classificação (A melhor).
 
+## v2.75.3 (04/12/2026) — CG, SP e qualidade da picanha
+
+- Bruno: CG=congelado, SP=sem pele; (A)/(M)/(L) nas picanhas = qualidade (vira Tipo X). Sem resposta ainda (foram pro supervisor): EVISC, IWP/PVAR, CP, HT/WT/UP, RC, C/OP, S/NOIX, EXT, CMS, MAND.
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores
