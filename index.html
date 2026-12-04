@@ -502,7 +502,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 300;
+        const APP_BUILD_VERSION = 301;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -9839,6 +9839,9 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.75.1', data: '04/12/2026', areas: ['site','app'], itens: [
+                    '🏷️ Nomes nas artes: IND agora é "Individual" (não "Industrial"), ITF é "Interfoliado" e ENV aparece como "Envelopado"'
+                ] },
             { versao: '2.75.0', data: '03/12/2026', areas: ['site','app'], itens: [
                     '🏷️ Catálogos e artes: nome do item por extenso e com a marca no fim (ex.: "Presunto Cozido Império", "Picanha Suína Temperada Congelada Império") e selo vermelho CAIXA / PEÇA com o peso. Só nas artes — o resto do site continua com o nome da tabela',
                     '⭐ Destaque do Dia: itens que você já vendeu aparecem com "Você já vendeu · Nx · última dd/mm" e sempre no topo da lista',
@@ -11499,14 +11502,14 @@
         // e a MARCA no fim (sem marca em grupo próprio = Friganso). O resto do site continua com nomeAmigavel.
         // ↩️ Pra VOLTAR ao nome de antes (v2.74.1), troque NOME_ARTE_COMPLETO pra false.
         const NOME_ARTE_COMPLETO = true;
-        const ARTE_PALAVRAS = { PRES: 'Presunto', APRESUNT: 'Apresuntado', APRESUNTADO: 'Apresuntado', LING: 'Linguiça', LINGUICA: 'Linguiça', CALAB: 'Calabresa', FGO: 'Frango', FRG: 'Frango', HAMBURG: 'Hambúrguer', QJO: 'Queijo', TRAD: 'Tradicional', ESP: 'Especial', IND: 'Industrial', RET: 'Retangular', EMP: 'Empanado',
+        const ARTE_PALAVRAS = { PRES: 'Presunto', APRESUNT: 'Apresuntado', APRESUNTADO: 'Apresuntado', LING: 'Linguiça', LINGUICA: 'Linguiça', CALAB: 'Calabresa', FGO: 'Frango', FRG: 'Frango', HAMBURG: 'Hambúrguer', QJO: 'Queijo', TRAD: 'Tradicional', ESP: 'Especial', IND: 'Individual', INDIV: 'Individual', ENV: 'Envelopado', RET: 'Retangular', EMP: 'Empanado',
             FILE: 'Filé', COXAO: 'Coxão', MUSCULO: 'Músculo', LINGUA: 'Língua', FIGADO: 'Fígado', CORACAO: 'Coração', MOCOTO: 'Mocotó', ACEM: 'Acém', ALMONDEGA: 'Almôndega', MIUDOS: 'Miúdos', PE: 'Pé', PES: 'Pés', PA: 'Pá', PAO: 'Pão', TILAPIA: 'Tilápia', CAMARAO: 'Camarão', PESCOCO: 'Pescoço', CARRE: 'Carré', CARCACA: 'Carcaça', CABECA: 'Cabeça', ESPINHACO: 'Espinhaço', CHA: 'Chá', MAMINHA: 'Maminha', OLEO: 'Óleo', ACUCAR: 'Açúcar', FEIJAO: 'Feijão', LOMBO: 'Lombo', ACOUGUE: 'Açougue', AGUA: 'Água', INDUSTRIA: 'Indústria',
             SUINO: 'Suíno', SUINA: 'Suína', IMPERIO: 'Império', PERDIGAO: 'Perdigão', ITAMBE: 'Itambé', OLE: 'Olé',
-            TERMICA: 'Térmica', MOIDA: 'Moída', MOIDO: 'Moído', PEDACOS: 'Pedaços', PEDACO: 'Pedaço', PILAO: 'Pilão', SALSICHAO: 'Salsichão', CAFE: 'Café', TENDOES: 'Tendões', SACHE: 'Sachê', CORDAO: 'Cordão', CARC: 'Carcaça', COST: 'Costela', GORD: 'Gordura', INDVL: 'Individual', CORT: 'Cortado', GR: 'Grande', IQF: 'IQF', ITF: 'IQF', REQUEIJAO: 'Requeijão', LIMAO: 'Limão', MACA: 'Maçã', FEIJOADA: 'Feijoada', CHURRASCO: 'Churrasco', PIMENTAO: 'Pimentão', BATATA: 'Batata', JOELHO: 'Joelho', PANCETA: 'Panceta', COXINHA: 'Coxinha', MORT: 'Mortadela', BOLOG: 'Bologna', MAM: 'Maminha', REQ: 'Requeijão', BISN: 'Bisnaga', RED: 'Redondo' };
+            TERMICA: 'Térmica', MOIDA: 'Moída', MOIDO: 'Moído', PEDACOS: 'Pedaços', PEDACO: 'Pedaço', PILAO: 'Pilão', SALSICHAO: 'Salsichão', CAFE: 'Café', TENDOES: 'Tendões', SACHE: 'Sachê', CORDAO: 'Cordão', CARC: 'Carcaça', COST: 'Costela', GORD: 'Gordura', INDVL: 'Individual', CORT: 'Cortado', GR: 'Grande', IQF: 'IQF', ITF: 'Interfoliado', REQUEIJAO: 'Requeijão', LIMAO: 'Limão', MACA: 'Maçã', FEIJOADA: 'Feijoada', CHURRASCO: 'Churrasco', PIMENTAO: 'Pimentão', BATATA: 'Batata', JOELHO: 'Joelho', PANCETA: 'Panceta', COXINHA: 'Coxinha', MORT: 'Mortadela', BOLOG: 'Bologna', MAM: 'Maminha', REQ: 'Requeijão', BISN: 'Bisnaga', RED: 'Redondo' };
         // adjetivo abreviado → [masculino, feminino]
         const ARTE_ADJ = { CONG: ['Congelado', 'Congelada'], RESF: ['Resfriado', 'Resfriada'], RESFR: ['Resfriado', 'Resfriada'], REF: ['Resfriado', 'Resfriada'], TEMP: ['Temperado', 'Temperada'], DEF: ['Defumado', 'Defumada'], SALG: ['Salgado', 'Salgada'], PORC: ['Porcionado', 'Porcionada'], BOV: ['Bovino', 'Bovina'], INT: ['Inteiro', 'Inteira'], COZ: ['Cozido', 'Cozida'], FAT: ['Fatiado', 'Fatiada'], DESF: ['Desfiado', 'Desfiada'], DIANT: ['Dianteiro', 'Dianteira'], TRAZ: ['Traseiro', 'Traseira'], SUINO: ['Suíno', 'Suína'], SUINA: ['Suíno', 'Suína'], BOVINO: ['Bovino', 'Bovina'], BOVINA: ['Bovino', 'Bovina'] };
         const ARTE_FEM = new Set(['VAGEM', 'CARNE', 'COUVE', 'PELE', 'COST', 'MORT', 'CARC']);
-        const ARTE_FORA = new Set(['ENV', 'DIVERSOS', 'FRIG', 'FRIGANSO']); // palavra que não ajuda o cliente (ENV = envelopado) ou marca repetida
+        const ARTE_FORA = new Set(['DIVERSOS', 'FRIG', 'FRIGANSO']); // palavra que não ajuda o cliente ou marca repetida (v2.75.1: ENV volta como 'Envelopado' — Bruno: IND/ENV/BDJ/ITF são tipos de embalagem diferentes)
         const ARTE_MASC = new Set(['CONTRA', 'AVE', 'PERU', 'FILE', 'PEITO', 'BACON', 'PERNIL', 'LOMBO', 'COXAO', 'QUEIJO', 'FRANGO', 'LAGARTO', 'CUPIM', 'BUCHO', 'MOCOTO', 'MUSCULO', 'ACEM', 'PATINHO', 'MIOLO', 'DRUMET', 'DRUMEAT', 'FILEZINHO', 'TOUCINHO', 'HAMBURG', 'PRES', 'APRESUNT', 'MIUDOS', 'CORACAO', 'FIGADO', 'RABO', 'PE', 'PES', 'BIFE', 'CUBO', 'CUBOS', 'RECORTE', 'RETALHO', 'OSSO', 'TRASEIRO', 'DIANTEIRO', 'KIT', 'CHESTER', 'TENDER', 'PROVOLONE', 'REQUEIJAO', 'IOGURTE', 'BACALHAU', 'CAMARAO', 'OLEO', 'ARROZ', 'FEIJAO', 'TEMPERO', 'ALHO', 'SAL', 'CARRE', 'PESCOCO', 'SASSAMI']);
         const nomeArte = (p, opcoes) => {
             if (!NOME_ARTE_COMPLETO) return nomeAmigavel(p);

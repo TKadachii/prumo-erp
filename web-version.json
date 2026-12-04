@@ -1,10 +1,8 @@
 {
-    "version":  300,
-    "versao":  "2.75.0",
-    "data":  "03/12/2026",
+    "version":  301,
+    "versao":  "2.75.1",
+    "data":  "04/12/2026",
     "itens":  [
-                  "🏷️ Catálogos e artes: nome do item por extenso e com a marca no fim (ex.: \"Presunto Cozido Império\", \"Picanha Suína Temperada Congelada Império\") e selo vermelho CAIXA / PEÇA com o peso. Só nas artes — o resto do site continua com o nome da tabela",
-                  "⭐ Destaque do Dia: itens que você já vendeu aparecem com \"Você já vendeu · Nx · última dd/mm\" e sempre no topo da lista",
-                  "📦 Estoque não some mais quando a tabela é atualizada (a leitura do SPAmov era apagada a cada carga da tabela)"
+                  "🏷️ Nomes nas artes: IND agora é \"Individual\" (não \"Industrial\"), ITF é \"Interfoliado\" e ENV aparece como \"Envelopado\""
               ]
 }

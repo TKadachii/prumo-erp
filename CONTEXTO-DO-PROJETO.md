@@ -1199,6 +1199,10 @@ atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Cat�
 - `quebrarTexto`: a última linha agora recebe todas as palavras que cabem (antes ia 1 palavra + "…"). Nos cartões do Destaque o nome encolhe de 20 até 15px pra caber inteiro em 2 linhas.
 - **Destaque do Dia**: lê `purchases` (só do vendedor, sem devoluções) e marca "⭐ Você já vendeu · Nx · última dd/mm"; esses itens sempre vão pro topo de qualquer filtro/busca.
 - **Bug do estoque**: `mesclarTabela` montava os produtos novos sem `estoqueSpamov`/`kgUn`, então toda carga de tabela apagava o estoque lido do SPAmov. Agora copia do produto anterior.
+## v2.75.1 (04/12/2026) — abreviações de embalagem
+
+- Bruno: na tabela **IND = individual** (não industrial), **ITF = interfoliado**, **ENV = envelopado**, **BDJ = bandeja** — são tipos de embalagem diferentes. `P/IND` continua sendo "para indústria". Ajustado em `ARTE_PALAVRAS`/`ARTE_FORA`.
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores
