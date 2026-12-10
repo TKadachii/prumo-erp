@@ -1211,6 +1211,10 @@ atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Cat�
 
 - Bruno: CG=congelado, SP=sem pele; (A)/(M)/(L) nas picanhas = qualidade (vira Tipo X). Sem resposta ainda (foram pro supervisor): EVISC, IWP/PVAR, CP, HT/WT/UP, RC, C/OP, S/NOIX, EXT, CMS, MAND.
 
+## v2.75.4 (10/12/2026) — busca por palavra inteira + ordem no Orçamento
+
+- `relevanciaBusca(p,q)`: 2 se toda palavra digitada existe INTEIRA no nome (ou é o código), 1 se só casou por pedaço/som. `estoqueKgOrdem(p)` = disponível × kgPorUn (SPAmov) ou kg da tabela. Tela Orçamento (`filtered`): ordena relevância → vendas → estoque kg → nome.
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores

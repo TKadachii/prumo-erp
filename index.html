@@ -485,6 +485,22 @@
         // 🔎 A busca de verdade: primeiro do jeito certo, e SÓ se não achar nada é que perdoa a letra
         // errada. Sem esse segundo passo separado, procurar "picanha" trazia "CEBOLA PICADA" junto
         // (picana × picada: uma letra) — quem digita certo não pode pagar pelo conserto de quem erra.
+        // v2.75.4 (Bruno, 10/12): "carre" trazia "ASA ... CARRER" lá em cima. Palavra INTEIRA vale mais que pedaço
+        // de palavra: 2 = toda palavra digitada existe inteira no nome (ou é o código), 1 = só casou por pedaço/som.
+        const relevanciaBusca = (p, query) => {
+            const q = (query || '').trim();
+            if (!p || !q) return 0;
+            if (String(p.code) === q) return 2;
+            const palavras = ' ' + normalizeForSearch(p.name).replace(/[^a-z0-9]+/g, ' ') + ' ';
+            const tokens = normalizeForSearch(q).split(' ').filter(Boolean);
+            return tokens.length && tokens.every(t => palavras.includes(' ' + t + ' ')) ? 2 : 1;
+        };
+        // estoque em kg pra ordenar (lido do SPAmov: disponível × kg por unidade; senão o "Kg/Un" da tabela)
+        const estoqueKgOrdem = (p) => {
+            const es = p && p.estoqueSpamov;
+            if (es) { const d = Math.max(0, Number(es.disponivel) || 0); return d * (Number(es.kgPorUn) || 1); }
+            return lerEstoque(p && p.kgUn).kg;
+        };
         const filtrarProdutos = (lista, query) => {
             const q = (query || '').trim();
             if (!q) return (lista || []).slice();
@@ -502,7 +518,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 303;
+        const APP_BUILD_VERSION = 304;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -6410,8 +6426,14 @@
                 else return [];
                 // v2.67.2 (pedido do Bruno 30/11): item fora da tabela de hoje não aparece aqui — tem estoque
                 // no SPAmov mas não tem preço hoje, então não dá pra ofertar.
+                // v2.75.4 (Bruno, 10/12): 1º o que casa com a palavra INTEIRA ("carre" ≠ "Carrer"); dentro disso,
+                // 1º os que você já vendeu (mais vendidos antes) e em 2º grau os com MAIS ESTOQUE (kg).
+                const rel = p => search.trim() ? relevanciaBusca(p, search) : 0;
                 return lista.filter(p => !lnSet.has(String(p.code)) && !produtoForaTabelaHoje(p))
-                    .sort((a, b) => (vendasPorProduto[String(b.code)] || 0) - (vendasPorProduto[String(a.code)] || 0) || String(a.name).localeCompare(String(b.name), 'pt-BR'));
+                    .sort((a, b) => rel(b) - rel(a)
+                        || (vendasPorProduto[String(b.code)] || 0) - (vendasPorProduto[String(a.code)] || 0)
+                        || estoqueKgOrdem(b) - estoqueKgOrdem(a)
+                        || String(a.name).localeCompare(String(b.name), 'pt-BR'));
             }, [products, search, selectedCodes, listaNegra, vendasPorProduto]);
 
             const toggleCode = code => { const c = String(code); const s = new Set(selectedCodes); s.has(c) ? s.delete(c) : s.add(c); setSelectedCodes(s); };
@@ -6511,7 +6533,7 @@
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                             <div className="lg:col-span-5 bg-[#0b0d17] rounded-3xl border border-slate-800 flex flex-col h-[650px] overflow-hidden">
                                 <div className="p-4 border-b border-slate-800 bg-[#10131f] flex flex-wrap justify-between items-center gap-2 font-bold text-slate-200">
-                                    <div><span>Produtos</span><span className="ml-2 text-xs text-slate-400">ordenados pelos mais vendidos</span></div>
+                                    <div><span>Produtos</span><span className="ml-2 text-xs text-slate-400">já vendidos primeiro, depois mais estoque</span></div>
                                     <div className="flex gap-2">{selectedCodes.size > 0 && <button onClick={() => setSelectedCodes(new Set())} className="text-xs bg-rose-100 hover:bg-rose-200 text-rose-700 px-3 py-1.5 rounded-lg font-bold">Desmarcar</button>}<button onClick={() => setSelectedCodes(new Set(filtered.map(f => String(f.code))))} className="text-xs bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg font-bold">Marcar todos</button></div>
                                 </div>
                                 <div className="overflow-y-auto p-2 space-y-1">
@@ -9839,6 +9861,10 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.75.4', data: '10/12/2026', areas: ['site','app'], itens: [
+                    '🔎 Orçamento: buscar "carre" não traz mais "Asa Carrer" no topo — quem bate com a palavra inteira vem primeiro',
+                    '⭐ Orçamento: na lista, primeiro os itens que você já vendeu e depois os com mais estoque'
+                ] },
             { versao: '2.75.3', data: '04/12/2026', areas: ['site','app'], itens: [
                     '🏷️ Nomes nas artes: CG = Congelado, SP = sem Pele, e (A)/(M)/(L) da picanha viram "Tipo A/M/L" (qualidade), não mais marca'
                 ] },

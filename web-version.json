@@ -1,8 +1,9 @@
 {
-    "version":  303,
-    "versao":  "2.75.3",
-    "data":  "04/12/2026",
+    "version":  304,
+    "versao":  "2.75.4",
+    "data":  "10/12/2026",
     "itens":  [
-                  "🏷️ Nomes nas artes: CG = Congelado, SP = sem Pele, e (A)/(M)/(L) da picanha viram \"Tipo A/M/L\" (qualidade), não mais marca"
+                  "🔎 Orçamento: buscar \"carre\" não traz mais \"Asa Carrer\" no topo — quem bate com a palavra inteira vem primeiro",
+                  "⭐ Orçamento: na lista, primeiro os itens que você já vendeu e depois os com mais estoque"
               ]
 }
