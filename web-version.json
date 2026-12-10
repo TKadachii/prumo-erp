@@ -1,9 +1,8 @@
 {
-    "version":  304,
-    "versao":  "2.75.4",
+    "version":  305,
+    "versao":  "2.75.5",
     "data":  "10/12/2026",
     "itens":  [
-                  "🔎 Orçamento: buscar \"carre\" não traz mais \"Asa Carrer\" no topo — quem bate com a palavra inteira vem primeiro",
-                  "⭐ Orçamento: na lista, primeiro os itens que você já vendeu e depois os com mais estoque"
+                  "🔎 Todas as buscas de produto (Fazer Pedido, Catálogo, Destaque etc.) agora seguem a mesma ordem: palavra inteira primeiro, depois os que você já vendeu e depois os com mais estoque"
               ]
 }
