@@ -1219,6 +1219,10 @@ atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Cat�
 
 - `filtrarProdutos` agora ordena via `ordenarBusca` (relevância → vendas → estoque kg → nome). Vendas vêm de `_vendasGlobais`, preenchido por `lembrarVendas()` em todo `setPurchases(soMeus(...))` e guardado em localStorage `friganso_vendas_por_produto`. Tabela de Produtos mantém a ordem escolhida pelo usuário.
 
+## v2.75.6 (11/12/2026) — modelo do texto no Fazer Pedido
+
+- Fazer Pedido: `estiloZapPedido` virou state com botões Novo/Antigo na caixa Mandar pro cliente; grava em `ESTILO_ZAP_KEY` (mesma preferência do Criar ofertas). ``AVISO_FINAL_ZAP`` (perto de ``SEPARADOR_ZAP``) vai no fim do texto Antigo no Fazer Pedido e no Criar ofertas — não nos Disparos/Gerador de leads.
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores

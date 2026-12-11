@@ -1,8 +1,9 @@
 {
-    "version":  305,
-    "versao":  "2.75.5",
-    "data":  "10/12/2026",
+    "version":  306,
+    "versao":  "2.75.6",
+    "data":  "11/12/2026",
     "itens":  [
-                  "🔎 Todas as buscas de produto (Fazer Pedido, Catálogo, Destaque etc.) agora seguem a mesma ordem: palavra inteira primeiro, depois os que você já vendeu e depois os com mais estoque"
+                  "💬 Fazer pedido: na caixinha Mandar pro cliente agora dá pra escolher o modelo do texto (✨ Novo ou 📄 Antigo), igual no Criar ofertas",
+                  "⚠️ Modelo Antigo do orçamento (Fazer pedido e Criar ofertas) agora termina sempre com o aviso: preço pode variar conforme o prazo e confirmar estoque com o representante"
               ]
 }
