@@ -1,9 +1,8 @@
 {
-    "version":  306,
-    "versao":  "2.75.6",
-    "data":  "11/12/2026",
+    "version":  307,
+    "versao":  "2.76.0",
+    "data":  "14/12/2026",
     "itens":  [
-                  "💬 Fazer pedido: na caixinha Mandar pro cliente agora dá pra escolher o modelo do texto (✨ Novo ou 📄 Antigo), igual no Criar ofertas",
-                  "⚠️ Modelo Antigo do orçamento (Fazer pedido e Criar ofertas) agora termina sempre com o aviso: preço pode variar conforme o prazo e confirmar estoque com o representante"
+                  "📋 Novo: Relatório geral de clientes em PDF (botão no Radar de Clientes e em Produtos vendidos) — todo cliente que já comprou com você, do que está há mais tempo sem comprar pro mais recente, com quanto já comprou, ritmo de compra e o que costuma levar"
               ]
 }

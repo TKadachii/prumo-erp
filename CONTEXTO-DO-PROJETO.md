@@ -1223,6 +1223,10 @@ atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Cat�
 
 - Fazer Pedido: `estiloZapPedido` virou state com botões Novo/Antigo na caixa Mandar pro cliente; grava em `ESTILO_ZAP_KEY` (mesma preferência do Criar ofertas). ``AVISO_FINAL_ZAP`` (perto de ``SEPARADOR_ZAP``) vai no fim do texto Antigo no Fazer Pedido e no Criar ofertas — não nos Disparos/Gerador de leads.
 
+## v2.76.0 (14/12/2026) — Relatório geral de clientes (PDF)
+
+- `montarDadosRelatorioClientes(clients, purchases)` + `gerarPdfRelatorioGeralClientes(dados, layout)` + `baixarRelatorioGeralClientes(showMessage, layout)` (busca purchases+clients com soMeus). Status: ativo ≤30d, esfriando ≤60, parado ≤120, sumido >120; ATRASADO = diasSem > 1,5× ritmo e ≥7 dias além. Devolução desconta valor/kg mas não conta como pedido. Botões: Radar de Clientes (cabeçalho) e Produtos vendidos.
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores

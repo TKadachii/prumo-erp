@@ -535,7 +535,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 306;
+        const APP_BUILD_VERSION = 307;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -4205,6 +4205,203 @@
         // ⚠️ DEVOLUÇÃO entra NEGATIVA: no banco o `valor`/`pesoTotal` do PEDIDO já vem com sinal, mas os
         // ITENS ficam positivos de propósito (senão seriam descartados pelo filtro de peso). Então o sinal
         // é aplicado aqui, item a item — sem isso, devolver mercadoria AUMENTARIA o total vendido.
+        // 📋 v2.76.0 (Bruno, 14/12): RELATÓRIO GERAL DE CLIENTES em PDF — todo cliente que já comprou com
+        // você, do que está há MAIS TEMPO sem comprar pro mais recente (prioridade de ligação), com quanto
+        // já comprou, o ritmo dele e o que costuma levar. Relatório interno: tem telefone e valores.
+        // Devolução (valor negativo) desconta do total mas não conta como pedido nem como "última compra".
+        const montarDadosRelatorioClientes = (clients, purchases, agoraMs) => {
+            const agora = new Date(agoraMs || Date.now());
+            const hoje = diaStrGlobal(agora);
+            const mesIni = hoje.slice(0, 8) + '01';
+            const diaMs = (d) => { const [a, m, dd] = String(d).split('-').map(Number); return new Date(a, (m || 1) - 1, dd || 1).getTime(); };
+            const hojeMs = diaMs(hoje);
+            const porCod = new Map((clients || []).map(c => [String(c.code || '').trim(), c]));
+            const mapa = new Map();
+            (purchases || []).forEach(p => {
+                const cod = String(p.clienteCode || '').trim(); if (!cod) return;
+                const dia = p.dia || (p.ts ? diaStrGlobal(new Date(p.ts)) : ''); if (!dia) return;
+                const itens = p.itens || [];
+                let valor = Number(p.valor); if (p.valor == null || !isFinite(valor)) valor = itens.reduce((a, i) => a + (Number(i.peso) || 0) * (Number(i.valorKg) || 0), 0);
+                let kg = Number(p.pesoTotal); if (p.pesoTotal == null || !isFinite(kg)) kg = itens.reduce((a, i) => a + (Number(i.peso) || 0), 0);
+                if (p.devolucao) { valor = -Math.abs(valor); kg = -Math.abs(kg); }
+                const r = mapa.get(cod) || { code: cod, nome: '', pedidos: 0, valor: 0, kg: 0, dias: new Set(), primeiro: '', ultimo: '', valorMes: 0, pedidosMes: 0, devolucoes: 0, prods: new Map() };
+                r.valor += valor; r.kg += kg;
+                if (dia >= mesIni) r.valorMes += valor;
+                if (p.devolucao) { r.devolucoes++; mapa.set(cod, r); return; }
+                r.pedidos++; r.dias.add(dia);
+                if (dia >= mesIni) r.pedidosMes++;
+                if (!r.primeiro || dia < r.primeiro) r.primeiro = dia;
+                if (dia >= r.ultimo) { r.ultimo = dia; if (p.clienteName) r.nome = p.clienteName; }
+                if (!r.nome && p.clienteName) r.nome = p.clienteName;
+                const vistos = new Set();
+                itens.forEach(it => {
+                    const c = String(it.code || '').trim(); if (!c) return;
+                    const e = r.prods.get(c) || { code: c, name: it.name || ('Produto ' + c), vezes: 0, kg: 0, ultimo: '' };
+                    if (!vistos.has(c)) { e.vezes++; vistos.add(c); }
+                    e.kg += Number(it.peso) || 0;
+                    if (dia >= e.ultimo) { e.ultimo = dia; if (it.name) e.name = it.name; }
+                    r.prods.set(c, e);
+                });
+                mapa.set(cod, r);
+            });
+            const lista = Array.from(mapa.values()).filter(r => r.pedidos > 0).map(r => {
+                const cli = porCod.get(r.code) || {};
+                const dias = Array.from(r.dias).sort();
+                const diasSem = Math.max(0, Math.round((hojeMs - diaMs(r.ultimo)) / 86400000));
+                const ritmo = dias.length >= 2 ? Math.max(1, Math.round((diaMs(dias[dias.length - 1]) - diaMs(dias[0])) / 86400000 / (dias.length - 1))) : null;
+                const status = diasSem <= 30 ? 'ativo' : diasSem <= 60 ? 'esfriando' : diasSem <= 120 ? 'parado' : 'sumido';
+                const top = Array.from(r.prods.values()).sort((a, b) => b.vezes - a.vezes || b.kg - a.kg).slice(0, 5);
+                return {
+                    code: r.code, nome: cli.name || r.nome || ('Cliente ' + r.code), tel: cli.phone || '', contato: cli.contactName || '',
+                    local: [cli.bairro, cli.municipio].filter(Boolean).join(' - '),
+                    pedidos: r.pedidos, valor: Math.round(r.valor * 100) / 100, kg: Math.round(r.kg * 10) / 10,
+                    ticket: r.pedidos ? r.valor / r.pedidos : 0, primeiro: r.primeiro, ultimo: r.ultimo, diasSem, ritmo,
+                    atrasado: ritmo ? diasSem > ritmo * 1.5 && diasSem - ritmo >= 7 : false,
+                    valorMes: Math.round(r.valorMes * 100) / 100, pedidosMes: r.pedidosMes, devolucoes: r.devolucoes, status, top,
+                };
+            }).sort((a, b) => b.diasSem - a.diasSem || b.valor - a.valor);
+            const prodGeral = new Map();
+            lista.forEach(c => { const r = mapa.get(c.code); r.prods.forEach(e => { const g = prodGeral.get(e.code) || { code: e.code, name: e.name, vezes: 0, kg: 0, clientes: 0 }; g.vezes += e.vezes; g.kg += e.kg; g.clientes++; if (e.ultimo) g.name = e.name; prodGeral.set(e.code, g); }); });
+            const soma = (f) => lista.reduce((a, c) => a + f(c), 0);
+            const comprou = new Set(lista.map(c => c.code));
+            return {
+                hoje, lista,
+                resumo: {
+                    clientes: lista.length, pedidos: soma(c => c.pedidos), valor: soma(c => c.valor), kg: soma(c => c.kg),
+                    clientesMes: lista.filter(c => c.pedidosMes > 0).length, pedidosMes: soma(c => c.pedidosMes), valorMes: soma(c => c.valorMes),
+                    carteira: (clients || []).length, nuncaCompraram: (clients || []).filter(c => !comprou.has(String(c.code || '').trim())).length,
+                    porStatus: ['ativo', 'esfriando', 'parado', 'sumido'].reduce((o, s) => (o[s] = lista.filter(c => c.status === s).length, o), {}),
+                    atrasados: lista.filter(c => c.atrasado).length,
+                },
+                topClientes: lista.slice().sort((a, b) => b.valor - a.valor).slice(0, 10),
+                topProdutos: Array.from(prodGeral.values()).sort((a, b) => b.vezes - a.vezes || b.kg - a.kg).slice(0, 10),
+            };
+        };
+        const RELATORIO_STATUS = {
+            ativo: { t: 'ATIVO', faixa: 'até 30 dias', cor: [141, 245, 189] },
+            esfriando: { t: 'ESFRIANDO', faixa: '31 a 60 dias', cor: [253, 224, 71] },
+            parado: { t: 'PARADO', faixa: '61 a 120 dias', cor: [251, 146, 60] },
+            sumido: { t: 'SUMIDO', faixa: 'mais de 120 dias', cor: [252, 165, 165] },
+        };
+        const gerarPdfRelatorioGeralClientes = (dados, layout) => {
+            const JsPDF = window.jspdf && window.jspdf.jsPDF;
+            if (!JsPDF) throw new Error('sem-lib');
+            const L = PDF_LAYOUTS[layout] || PDF_LAYOUTS[lerLayoutPdf()];
+            const W = 210, H = 297, FUNDO = H - 9;
+            const doc = new JsPDF({ unit: 'mm', format: 'a4' });
+            const R = dados.resumo;
+            const n0 = (v) => Math.round(Number(v) || 0).toLocaleString('pt-BR');
+            const rs = (v) => 'R$ ' + (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const kgT = (v) => (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' kg';
+            const dt = (d) => d ? d.split('-').reverse().join('/') : '—';
+            const limpo = (s) => String(s || '').replace(/[^\x20-\x7E -ÿ]/g, '').replace(/\s+/g, ' ').trim();
+            const geradoEm = new Date().toLocaleDateString('pt-BR');
+            const nova = (sub) => pdfPintarPagina(doc, L, W, H, 'RELATÓRIO GERAL DE CLIENTES', sub || ('Gerado em ' + geradoEm + '  ·  ' + n0(R.clientes) + ' clientes que já compraram com você'));
+            let y = nova();
+
+            // ── 1. Números gerais
+            const caixa = (x, yy, w, h, rot, val, sub, cor) => {
+                doc.setFillColor(...L.zebra); doc.rect(x, yy, w, h, 'F');
+                doc.setFillColor(...(cor || L.acento)); doc.rect(x, yy, 1.2, h, 'F');
+                doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.setTextColor(...L.suave); doc.text(rot.toUpperCase(), x + 4, yy + 5);
+                doc.setFontSize(13); doc.setTextColor(...(cor || L.titulo)); doc.text(val, x + 4, yy + 12.5);
+                if (sub) { doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...L.suave); doc.text(sub, x + 4, yy + 17); }
+            };
+            const bw = (190 - 9) / 4;
+            [
+                ['Clientes que já compraram', n0(R.clientes), 'de ' + n0(R.carteira) + ' na carteira'],
+                ['Compraram este mês', n0(R.clientesMes), n0(R.pedidosMes) + ' pedido(s) · ' + rs(R.valorMes)],
+                ['Pedidos no total', n0(R.pedidos), 'ticket médio ' + rs(R.pedidos ? R.valor / R.pedidos : 0)],
+                ['Faturamento total', rs(R.valor), kgT(R.kg) + ' vendidos'],
+            ].forEach((b, i) => caixa(10 + i * (bw + 3), y, bw, 20, b[0], b[1], b[2]));
+            y += 23;
+            ['ativo', 'esfriando', 'parado', 'sumido'].forEach((s, i) => {
+                const st = RELATORIO_STATUS[s];
+                caixa(10 + i * (bw + 3), y, bw, 20, st.t + ' (' + st.faixa + ')', n0(R.porStatus[s]), 'sem comprar há ' + st.faixa, st.cor);
+            });
+            y += 24;
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...L.suave);
+            doc.text(doc.splitTextToSize(n0(R.atrasados) + ' cliente(s) estão bem atrasados pro próprio ritmo de compra (marcados como "ATRASADO" na lista).  ' + n0(R.nuncaCompraram) + ' cliente(s) da carteira nunca compraram com você.', 190), 10, y);
+            y += 9;
+
+            // ── 2. Top 10 clientes  |  Produtos que mais vendo
+            const tabelaMini = (x, w, titulo, linhas, esq, dir) => {
+                let yy = y;
+                doc.setFillColor(...L.acento); doc.rect(x, yy, 1.2, 5.5, 'F');
+                doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...L.sub); doc.text(titulo, x + 3.5, yy + 4.3);
+                yy += 8;
+                linhas.forEach((l, i) => {
+                    if (i % 2 === 0) { doc.setFillColor(...L.zebra); doc.rect(x, yy, w, 5.6, 'F'); }
+                    doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...L.cod); doc.text(String(i + 1) + '.', x + 1.5, yy + 3.9);
+                    const t = doc.splitTextToSize(limpo(esq(l)), w - 40)[0] || '';
+                    doc.setTextColor(...L.texto); doc.text(t, x + 7, yy + 3.9);
+                    doc.setTextColor(...L.destaque); doc.text(dir(l), x + w - 1.5, yy + 3.9, { align: 'right' });
+                    yy += 5.6;
+                });
+                return yy;
+            };
+            const y1 = tabelaMini(10, 93, 'TOP 10 CLIENTES (FATURAMENTO)', dados.topClientes, c => c.nome, c => rs(c.valor));
+            const y2 = tabelaMini(107, 93, 'PRODUTOS QUE VOCÊ MAIS VENDE', dados.topProdutos, p => p.code + ' ' + p.name, p => p.vezes + 'x · ' + p.clientes + ' cli.');
+            y = Math.max(y1, y2) + 8;
+
+            // ── 3. Lista de prioridade: todos os clientes, do que está há mais tempo sem comprar
+            const tituloLista = () => {
+                doc.setFillColor(...L.acento); doc.rect(10, y, 1.4, 6, 'F');
+                doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...L.titulo);
+                doc.text('PRIORIDADE — QUEM ESTÁ HÁ MAIS TEMPO SEM COMPRAR', 14, y + 4.6);
+                doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...L.suave);
+                doc.text('todos os clientes que já compraram com você · do mais parado pro mais recente', 14, y + 9.5);
+                y += 14;
+            };
+            if (y + 40 > FUNDO) { doc.addPage(); y = nova(); }
+            tituloLista();
+            dados.lista.forEach((c, i) => {
+                const st = RELATORIO_STATUS[c.status];
+                doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
+                const linhaCont = [('Cód. ' + c.code), c.tel ? ('Tel ' + limpo(c.tel)) : '', c.contato ? ('Contato: ' + limpo(c.contato)) : '', limpo(c.local)].filter(Boolean).join('   ·   ');
+                const linhaNum = 'Última compra ' + dt(c.ultimo) + '   ·   ' + n0(c.pedidos) + ' pedido(s) desde ' + dt(c.primeiro) + '   ·   ' + rs(c.valor) + '   ·   ' + kgT(c.kg) +
+                    '   ·   ticket ' + rs(c.ticket) + (c.ritmo ? '   ·   compra a cada ~' + c.ritmo + (c.ritmo === 1 ? ' dia' : ' dias') : '') + '   ·   este mês: ' + rs(c.valorMes);
+                const numLinhas = doc.splitTextToSize(linhaNum, 182);
+                const prods = c.top.map(p => p.code + ' ' + limpo(p.name) + ' (' + p.vezes + 'x)').join('   ·   ');
+                const prodLinhas = doc.splitTextToSize('Costuma comprar: ' + (prods || '—'), 182);
+                const altura = 10.5 + numLinhas.length * 3.4 + prodLinhas.length * 3.4 + 2;
+                if (y + altura > FUNDO) { doc.addPage(); y = nova('Prioridade de ligação  ·  gerado em ' + geradoEm); }
+                doc.setFillColor(...(i % 2 === 0 ? L.zebra : L.fundo)); doc.rect(10, y, 190, altura, 'F');
+                doc.setFillColor(...st.cor); doc.rect(10, y, 1.6, altura, 'F');
+                // nome + selo
+                doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...L.titulo);
+                doc.text(doc.splitTextToSize(limpo(c.nome), 118)[0] || '', 14, y + 5);
+                const selo = (c.diasSem === 0 ? 'COMPROU HOJE' : c.diasSem + ' DIA' + (c.diasSem === 1 ? '' : 'S') + ' SEM COMPRAR') + '  ·  ' + st.t + (c.atrasado ? '  ·  ATRASADO' : '');
+                doc.setFontSize(7.5); doc.setTextColor(...st.cor); doc.text(selo, 198, y + 5, { align: 'right' });
+                doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...L.suave);
+                doc.text(linhaCont, 14, y + 9);
+                let yy = y + 12.6;
+                doc.setTextColor(...L.texto); doc.text(numLinhas, 14, yy, { lineHeightFactor: 1.35 }); yy += numLinhas.length * 3.4;
+                doc.setTextColor(...L.cod); doc.text(prodLinhas, 14, yy, { lineHeightFactor: 1.35 });
+                y += altura + 1.2;
+            });
+            pdfRodape(doc, L, W, H, 'Relatório interno de clientes — não enviar ao cliente');
+            return doc;
+        };
+        const baixarRelatorioGeralClientes = async (showMessage, layout) => {
+            try {
+                showMessage('Montando o relatório de clientes...', 'success');
+                const [ps, cs] = await Promise.all([db.collection('purchases').get(), db.collection('clients').get()]);
+                const compras = soMeus(ps.docs.map(d => d.data()));
+                const clientes = soMeus(cs.docs.map(d => ({ id: d.id, ...d.data() })));
+                if (!compras.length) { showMessage('Ainda não tem venda registrada pra montar o relatório.', 'error'); return; }
+                await window.prumoLib('jspdf');
+                const dados = montarDadosRelatorioClientes(clientes, compras);
+                const doc = gerarPdfRelatorioGeralClientes(dados, layout || lerLayoutPdf());
+                const d = new Date();
+                doc.save('relatorio-clientes-' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '.pdf');
+                showMessage('Relatório com ' + dados.lista.length + ' clientes pronto! Procure em Downloads. 📄', 'success');
+            } catch (e) {
+                if (e && e.message === 'sem-lib') showMessage('O gerador de PDF não carregou. Conecte na internet e atualize a página uma vez.', 'error');
+                else showMessage('Erro ao gerar o relatório: ' + (e && e.message ? e.message : e), 'error');
+            }
+        };
+
         const PERIODOS_VENDIDOS = [
             { k: 'tudo', label: 'Tudo' }, { k: 'ano', label: 'Este ano' },
             { k: '90', label: '90 dias' }, { k: 'mes', label: 'Este mês' },
@@ -4309,6 +4506,7 @@
                         <div className="flex flex-wrap items-center gap-2">
                             <EscolhaLayoutPdf valor={layoutPdf} onChange={setLayoutPdf} />
                             <button onClick={baixarPdf} disabled={compras === null || !visiveis.length} className="prumo-btn prumo-btn-primario">📄 Baixar PDF</button>
+                            <button onClick={() => baixarRelatorioGeralClientes(showMessage, layoutPdf)} title="Todos os clientes que já compraram com você: há quanto tempo sem comprar, quanto já compraram e o que costumam levar" className="prumo-btn prumo-btn-secundario">📋 Relatório de clientes</button>
                             <button onClick={carregar} disabled={compras === null} className="prumo-btn prumo-btn-secundario">🔄 Atualizar</button>
                         </div>
                     </div>
@@ -9880,6 +10078,9 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.76.0', data: '14/12/2026', areas: ['site','app'], itens: [
+                    '📋 Novo: Relatório geral de clientes em PDF (botão no Radar de Clientes e em Produtos vendidos) — todo cliente que já comprou com você, do que está há mais tempo sem comprar pro mais recente, com quanto já comprou, ritmo de compra e o que costuma levar'
+                ] },
             { versao: '2.75.6', data: '11/12/2026', areas: ['site','app'], itens: [
                     '💬 Fazer pedido: na caixinha Mandar pro cliente agora dá pra escolher o modelo do texto (✨ Novo ou 📄 Antigo), igual no Criar ofertas',
                     '⚠️ Modelo Antigo do orçamento (Fazer pedido e Criar ofertas) agora termina sempre com o aviso: preço pode variar conforme o prazo e confirmar estoque com o representante'
@@ -14110,9 +14311,12 @@
 
             return (
                 <div className="animate-in fade-in space-y-6">
-                    <div>
-                        <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2"><span>🎯</span> Radar de Clientes</h2>
-                        <p className="text-slate-500 text-sm">Quem está atrasado pro próprio ritmo de compra — e quem sumiu.</p>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2"><span>🎯</span> Radar de Clientes</h2>
+                            <p className="text-slate-500 text-sm">Quem está atrasado pro próprio ritmo de compra — e quem sumiu.</p>
+                        </div>
+                        <button onClick={() => baixarRelatorioGeralClientes(showMessage)} title="PDF com todos os clientes que já compraram com você: há quanto tempo sem comprar, quanto já compraram e o que costumam levar" className="prumo-btn prumo-btn-primario">📋 Baixar relatório de clientes (PDF)</button>
                     </div>
 
                     {loadingCompras && (
