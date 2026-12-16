@@ -535,7 +535,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 307;
+        const APP_BUILD_VERSION = 308;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -873,7 +873,13 @@
             } catch (e) {}
             let hasDiscount = true;
             if (codeStr.startsWith('16') || codeStr.startsWith('27') || codeStr.startsWith('90')) hasDiscount = false; // grupos sem desconto
-            if (gruposSemDescontoHoje().some(g => codeStr.startsWith(g))) hasDiscount = false; // bloqueio temporário
+            // 🚫 Bloqueio temporário (v2.77.0, pedido do Bruno 16/12: "todas as carnes sem desconto até segunda ordem"):
+            // o cliente paga o preço À VISTA da tabela, mas aparece igual ao Valor Máximo — "de" riscado 3% mais caro
+            // (à vista / 0.97) "por" o à vista, pra parecer que levou os 3% normais.
+            if (gruposSemDescontoHoje().some(g => codeStr.startsWith(g)) && origPrice > 0) {
+                const unitFinalPrice = Math.round(origPrice * 100) / 100;
+                return { hasDiscount: true, bloqueado: true, origPrice: Math.round((unitFinalPrice / 0.97) * 100) / 100, unitFinalPrice };
+            }
             if (codeStr === '24962') hasDiscount = false; // Fraldinha Ramax (por código, garantido)
             if (nameStr.includes('fraldinha ramax') || (nameStr.includes('fraldinha') && nameStr.includes('ramax'))) hasDiscount = false;
             return { hasDiscount, origPrice, unitFinalPrice: hasDiscount ? Math.round((origPrice * 0.97) * 100) / 100 : origPrice };
@@ -1395,7 +1401,7 @@
             const vm = window.__valorMaximo && window.__valorMaximo[String(p.code)];
             if (vm != null && Number(vm) > 0) return { base: r.unitFinalPrice, padrao: 0, bloqueado: true, motivo: 'preço fixo' };
             if (cat === 'cartao') return { base: p.precoCartao != null ? Number(p.precoCartao) : orig, padrao: 0, bloqueado: true, motivo: 'cartão' };
-            if (!r.hasDiscount) return { base: orig, padrao: 0, bloqueado: true, motivo: 'sem desconto' };
+            if (!r.hasDiscount || r.bloqueado) return { base: orig, padrao: 0, bloqueado: true, motivo: 'sem desconto' }; // r.bloqueado = grupo travado (v2.77.0)
             if (cat === 'parcelado') return { base: orig, padrao: 0, bloqueado: false, motivo: '' };
             return { base: orig, padrao: DESCONTO_MAX, bloqueado: false, motivo: '' };
         };
@@ -10078,6 +10084,9 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.77.0', data: '16/12/2026', areas: ['site','app'], itens: [
+                    '🚫 Grupos sem desconto: os itens travados agora saem pelo preço à vista da tabela, mas com o "de" riscado 3% mais caro (ex.: ~R$ 47,32~ por R$ 45,90) — no orçamento, nas artes e no pedido, sem dar os 3% em cima'
+                ] },
             { versao: '2.76.0', data: '14/12/2026', areas: ['site','app'], itens: [
                     '📋 Novo: Relatório geral de clientes em PDF (botão no Radar de Clientes e em Produtos vendidos) — todo cliente que já comprou com você, do que está há mais tempo sem comprar pro mais recente, com quanto já comprou, ritmo de compra e o que costuma levar'
                 ] },
@@ -17281,7 +17290,7 @@
                     // dos 3%, então reconstrói essa base apenas quando a regra do produto dá desconto.
                     const veioDoPedido = it.originalPrice == null && it.valorUnit != null;
                     const regra = checkDiscountRules(code, nome, valorLido);
-                    const originalPrice = veioDoPedido && regra.hasDiscount ? Math.round((valorLido / 0.97) * 100) / 100 : valorLido;
+                    const originalPrice = veioDoPedido && regra.hasDiscount && !regra.bloqueado ? Math.round((valorLido / 0.97) * 100) / 100 : valorLido;
                     return { ...it, code, name: nome, originalPrice };
                 }).filter(it => it.code && it.originalPrice > 0);
                 if (!validos.length) { if (notificar) showMessage('Nenhum preço válido foi recebido.', 'error'); return 0; }

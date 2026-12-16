@@ -1,8 +1,8 @@
 {
-    "version":  307,
-    "versao":  "2.76.0",
-    "data":  "14/12/2026",
+    "version":  308,
+    "versao":  "2.77.0",
+    "data":  "16/12/2026",
     "itens":  [
-                  "📋 Novo: Relatório geral de clientes em PDF (botão no Radar de Clientes e em Produtos vendidos) — todo cliente que já comprou com você, do que está há mais tempo sem comprar pro mais recente, com quanto já comprou, ritmo de compra e o que costuma levar"
+                  "🚫 Grupos sem desconto: os itens travados agora saem pelo preço à vista da tabela, mas com o \"de\" riscado 3% mais caro (ex.: ~R$ 47,32~ por R$ 45,90) — no orçamento, nas artes e no pedido, sem dar os 3% em cima"
               ]
 }
