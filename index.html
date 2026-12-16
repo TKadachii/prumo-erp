@@ -535,7 +535,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 308;
+        const APP_BUILD_VERSION = 309;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -857,6 +857,35 @@
             if (b.ate && diaStrGlobal(new Date()) > b.ate) return [];
             return (b.grupos || []).map(g => String(g).trim()).filter(Boolean);
         };
+        // v2.78.0: além de grupos inteiros, dá pra travar itens avulsos (b.itens = lista de códigos)
+        const itensSemDescontoHoje = () => {
+            const b = window.__bloqueioDesconto;
+            if (!b || !b.ativo) return [];
+            if (b.ate && diaStrGlobal(new Date()) > b.ate) return [];
+            return (b.itens || []).map(c => String(c).trim()).filter(Boolean);
+        };
+        // 🗂️ v2.78.0: nome e categoria de cada grupo (2 primeiros dígitos do código), pra tela de
+        // "Grupos sem desconto" mostrar caixinhas por categoria em vez de digitar número por número.
+        // Grupo que aparecer na tabela e não estiver aqui cai em "Outros" com o nome "Grupo NN".
+        const GRUPOS_INFO = {
+            '02': ['Carne seca', 'Carnes'], '10': ['Frango', 'Carnes'], '11': ['Miúdos bovinos', 'Carnes'],
+            '12': ['Bovinos congelados', 'Carnes'], '14': ['Suínos', 'Carnes'], '15': ['Suínos salgados', 'Carnes'],
+            '16': ['Boi no osso', 'Carnes'], '21': ['Cordeiro', 'Carnes'], '24': ['Bovinos resfriados', 'Carnes'],
+            '27': ['Suíno banda', 'Carnes'], '40': ['Bella Carne', 'Carnes'], '80': ['Especial Friganso (resfriados)', 'Carnes'],
+            '13': ['Peixes', 'Peixes'],
+            '06': ['Linguiças', 'Embutidos e frios'], '07': ['Mortadelas e defumados', 'Embutidos e frios'],
+            '08': ['Presuntos e fiambres', 'Embutidos e frios'], '09': ['Salsichas e salsichões', 'Embutidos e frios'],
+            '05': ['Queijos', 'Laticínios e gorduras'], '03': ['Banha, margarina e manteiga', 'Laticínios e gorduras'],
+            '23': ['Iogurtes', 'Laticínios e gorduras'], '45': ['Margarinas', 'Laticínios e gorduras'],
+            '01': ['Batatas', 'Congelados'], '04': ['Empanados e hambúrgueres', 'Congelados'], '42': ['Vegetais congelados', 'Congelados'],
+            '17': ['Cafés', 'Mercearia'], '18': ['Doces', 'Mercearia'], '19': ['Mercearia diversos', 'Mercearia'],
+            '22': ['Xaropes e bebidas', 'Mercearia'], '29': ['Arroz', 'Mercearia'], '32': ['Azeites', 'Mercearia'],
+            '00': ['Diversos', 'Outros'], '31': ['Descartáveis', 'Outros'], '70': ['Insumos p/ indústria', 'Outros'], '90': ['Diversos (sem desconto)', 'Outros'],
+        };
+        const CATEGORIAS_GRUPO = ['Carnes', 'Peixes', 'Embutidos e frios', 'Laticínios e gorduras', 'Congelados', 'Mercearia', 'Outros'];
+        const GRUPOS_SEMPRE_SEM_DESCONTO = ['16', '27', '90']; // já são sem desconto fixo em checkDiscountRules
+        const grupoDoCodigo = (code) => String(code || '').trim().slice(0, 2);
+        const nomeGrupo = (g) => (GRUPOS_INFO[g] ? GRUPOS_INFO[g][0] : 'Grupo ' + g);
         const checkDiscountRules = (code, name, originalPrice) => {
             const codeStr = (code || '').toString().trim(), nameStr = (name || '').toLowerCase().trim(), origPrice = parseFloat(originalPrice) || 0;
             // 🎯 Valor Máximo de Venda (Tabela): quando definido pro produto, o preço final é FIXO nesse
@@ -876,7 +905,7 @@
             // 🚫 Bloqueio temporário (v2.77.0, pedido do Bruno 16/12: "todas as carnes sem desconto até segunda ordem"):
             // o cliente paga o preço À VISTA da tabela, mas aparece igual ao Valor Máximo — "de" riscado 3% mais caro
             // (à vista / 0.97) "por" o à vista, pra parecer que levou os 3% normais.
-            if (gruposSemDescontoHoje().some(g => codeStr.startsWith(g)) && origPrice > 0) {
+            if ((gruposSemDescontoHoje().some(g => codeStr.startsWith(g)) || itensSemDescontoHoje().includes(codeStr)) && origPrice > 0) {
                 const unitFinalPrice = Math.round(origPrice * 100) / 100;
                 return { hasDiscount: true, bloqueado: true, origPrice: Math.round((unitFinalPrice / 0.97) * 100) / 100, unitFinalPrice };
             }
@@ -1331,27 +1360,123 @@
         // 🚫 Aviso do bloqueio temporário de desconto (gruposSemDescontoHoje). Aparece pra todo mundo
         // UMA vez por dia, por aparelho; se o admin mudar os grupos, aparece de novo no mesmo dia.
         const AvisoBloqueioDesconto = ({ bloqueio }) => {
-            const grupos = gruposSemDescontoHoje();
-            const chave = 'prumo_aviso_bloqueio_' + diaStrGlobal(new Date()) + '_' + grupos.join('-');
+            const grupos = gruposSemDescontoHoje(), avulsos = itensSemDescontoHoje();
+            const chave = 'prumo_aviso_bloqueio_' + diaStrGlobal(new Date()) + '_' + grupos.join('-') + '_' + avulsos.length;
             const [visto, setVisto] = useState(() => { try { return localStorage.getItem(chave) === '1'; } catch (e) { return false; } });
             useEffect(() => { try { setVisto(localStorage.getItem(chave) === '1'); } catch (e) {} }, [chave]);
-            if (!grupos.length || visto) return null;
+            if ((!grupos.length && !avulsos.length) || visto) return null;
             const fechar = () => { try { localStorage.setItem(chave, '1'); } catch (e) {} setVisto(true); };
             const ate = bloqueio && bloqueio.ate ? bloqueio.ate.split('-').reverse().join('/') : '';
-            const lista = grupos.length === 1 ? 'do grupo ' + grupos[0] : 'dos grupos ' + grupos.slice(0, -1).join(', ') + ' e ' + grupos[grupos.length - 1];
+            // v2.78.0: nomes dos grupos em vez de só o número, e conta os itens avulsos
+            const partes = grupos.map(g => nomeGrupo(g).toLowerCase()); if (avulsos.length) partes.push(avulsos.length + (avulsos.length === 1 ? ' item avulso' : ' itens avulsos'));
+            const lista = 'de ' + (partes.length === 1 ? partes[0] : partes.slice(0, -1).join(', ') + ' e ' + partes[partes.length - 1]);
             return (
                 <div className="fixed inset-0 flex items-center justify-center p-4 z-[96] animate-in fade-in" style={{ background: '#05050acc', backdropFilter: 'blur(6px)' }}>
                     <div className="w-full max-w-sm rounded-3xl overflow-hidden text-center animate-in zoom-in-95" style={{ background: '#12121a', border: '1px solid #8b7cff44', boxShadow: '0 20px 60px #6d5dfb33' }}>
                         <div className="p-6" style={{ background: 'linear-gradient(135deg,#a78bfa33,#6d5dfb22 52%,#22d3ee22)', borderBottom: '1px solid #8b7cff33' }}>
                             <div className="text-4xl mb-2">🚫</div>
-                            <h2 className="text-xl font-black" style={{ color: '#f5f5f7' }}>Sem desconto {grupos.length === 1 ? 'no' : 'nos'} {lista.replace(/^d[oa]s? /, '')}</h2>
+                            <h2 className="text-xl font-black" style={{ color: '#f5f5f7' }}>Itens sem desconto</h2>
                         </div>
                         <div className="p-6 space-y-4">
                             <p className="text-sm leading-relaxed" style={{ color: '#c9c9d1' }}>
-                                Todos os itens {lista} estão <b style={{ color: '#f5f5f7' }}>sem desconto</b>{ate ? <> até <b style={{ color: '#f5f5f7' }}>{ate}</b></> : ' até segunda ordem'}. Venda pelo preço de tabela — o sistema já trava o desconto desses itens no Resumo, na Fila, no Zap e nas Campanhas.
+                                Todos os itens {lista} estão <b style={{ color: '#f5f5f7' }}>sem desconto</b>{ate ? <> até <b style={{ color: '#f5f5f7' }}>{ate}</b></> : ' até segunda ordem'}. Venda pelo preço à vista da tabela — o sistema já trava o desconto desses itens no Resumo, na Fila, no Zap e nas Campanhas (pro cliente aparece o "de" riscado 3% acima).
                             </p>
                             <button type="button" onClick={fechar} className="prumo-btn prumo-btn-primario w-full" style={{ height: 44, fontSize: 14 }}>Entendi</button>
                         </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 🗂️ v2.78.0 (pedido do Bruno 16/12): escolher o que fica sem desconto com caixinhas — categorias
+        // (com "marcar todos"), grupos dentro delas e, abrindo o grupo, item por item. Salva em
+        // bloqueio_desconto.grupos (grupos inteiros) e bloqueio_desconto.itens (códigos avulsos).
+        const SeletorSemDesconto = ({ bloqueio, salvar, products }) => {
+            const [aberto, setAberto] = useState({}); // grupo -> lista de itens aberta
+            const [busca, setBusca] = useState('');
+            const gruposSel = new Set((bloqueio.grupos || []).map(String));
+            const itensSel = new Set((bloqueio.itens || []).map(String));
+            const porGrupo = useMemo(() => {
+                const m = {};
+                (products || []).forEach(p => { const c = String(p.code || '').trim(); if (!c) return; const g = grupoDoCodigo(c); (m[g] = m[g] || []).push(p); });
+                Object.values(m).forEach(l => l.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))));
+                return m;
+            }, [products]);
+            const todosGrupos = Array.from(new Set([...Object.keys(GRUPOS_INFO), ...Object.keys(porGrupo)])).sort();
+            const catDe = g => (GRUPOS_INFO[g] ? GRUPOS_INFO[g][1] : 'Outros');
+            const fixo = g => GRUPOS_SEMPRE_SEM_DESCONTO.includes(g);
+            const gravar = (gs, its) => {
+                // item avulso de um grupo que ficou marcado inteiro não precisa ficar na lista
+                const gArr = Array.from(gs).sort(); const iArr = Array.from(its).filter(c => !gs.has(grupoDoCodigo(c))).sort();
+                salvar({ grupos: gArr, itens: iArr });
+            };
+            const togGrupo = (g) => { const gs = new Set(gruposSel); gs.has(g) ? gs.delete(g) : gs.add(g); gravar(gs, itensSel); };
+            const togItem = (c) => { const its = new Set(itensSel); its.has(c) ? its.delete(c) : its.add(c); gravar(gruposSel, its); };
+            const togCategoria = (cat, marcar) => { const gs = new Set(gruposSel); todosGrupos.filter(g => catDe(g) === cat && !fixo(g)).forEach(g => marcar ? gs.add(g) : gs.delete(g)); gravar(gs, itensSel); };
+            const Caixa = ({ marcado, meio, desab, onClick, titulo }) => (
+                <button type="button" disabled={desab} onClick={onClick} aria-label={titulo} aria-checked={meio ? 'mixed' : !!marcado} role="checkbox"
+                    className="shrink-0 flex items-center justify-center rounded-md" style={{ width: 22, height: 22, border: '2px solid ' + (marcado || meio ? '#8b7cff' : '#55556a'), background: marcado ? '#8b7cff' : 'transparent', opacity: desab ? 0.45 : 1, color: '#0b0b10', fontWeight: 900, fontSize: 14, lineHeight: 1 }}>
+                    {marcado ? '✓' : meio ? <span style={{ width: 10, height: 2, background: '#8b7cff', display: 'block' }}></span> : null}
+                </button>
+            );
+            const termo = busca.trim().toLowerCase();
+            const nGrupos = Array.from(gruposSel).length, nItens = Array.from(itensSel).length;
+            return (
+                <div className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button type="button" onClick={() => togCategoria('Carnes', true)} className="rounded-xl px-3 py-2 text-xs font-bold" style={{ background: '#8b7cff22', border: '1px solid #8b7cff66', color: '#ededf2' }}>🥩 Marcar todas as carnes</button>
+                        <button type="button" onClick={() => salvar({ grupos: [], itens: [] })} className="rounded-xl px-3 py-2 text-xs font-bold" style={{ background: '#ffffff08', border: '1px solid #ffffff22', color: '#b4b4c0' }}>Limpar tudo</button>
+                        <span className="text-[11px]" style={{ color: '#9a9aa6' }}>{nGrupos} grupo(s){nItens ? ' + ' + nItens + ' item(ns) avulso(s)' : ''} marcado(s)</span>
+                    </div>
+                    <input type="text" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar item pelo nome ou código..." className="w-full rounded-xl px-3 py-2 text-sm" style={CAMPO_ESCURO} />
+                    <div className="space-y-2 overflow-y-auto pr-1" style={{ maxHeight: 460 }}>
+                        {CATEGORIAS_GRUPO.map(cat => {
+                            const gs = todosGrupos.filter(g => catDe(g) === cat && (GRUPOS_INFO[g] || (porGrupo[g] || []).length));
+                            const visiveis = termo ? gs.filter(g => nomeGrupo(g).toLowerCase().includes(termo) || g.startsWith(termo) || (porGrupo[g] || []).some(p => String(p.name || '').toLowerCase().includes(termo) || String(p.code).startsWith(termo))) : gs;
+                            if (!visiveis.length) return null;
+                            const livres = gs.filter(g => !fixo(g)), marc = livres.filter(g => gruposSel.has(g)).length;
+                            const todos = livres.length > 0 && marc === livres.length, algum = marc > 0 || livres.some(g => (porGrupo[g] || []).some(p => itensSel.has(String(p.code))));
+                            return (
+                                <div key={cat} className="rounded-xl" style={{ background: '#ffffff05', border: '1px solid #ffffff14' }}>
+                                    <div className="flex items-center gap-3 px-3 py-2" style={{ borderBottom: '1px solid #ffffff10' }}>
+                                        <Caixa marcado={todos} meio={!todos && algum} onClick={() => togCategoria(cat, !todos)} titulo={'Marcar todos de ' + cat} />
+                                        <span className="text-sm font-black" style={{ color: '#f4f4f6' }}>{cat}</span>
+                                        <span className="text-[11px] ml-auto" style={{ color: '#9a9aa6' }}>{todos ? 'todos marcados' : 'marcar todos'}</span>
+                                    </div>
+                                    {visiveis.map(g => {
+                                        const itens = porGrupo[g] || [], sel = gruposSel.has(g) || fixo(g);
+                                        const nAv = itens.filter(p => itensSel.has(String(p.code))).length;
+                                        const abrir = aberto[g] || (termo && itens.some(p => String(p.name || '').toLowerCase().includes(termo) || String(p.code).startsWith(termo)));
+                                        const lista = termo ? itens.filter(p => String(p.name || '').toLowerCase().includes(termo) || String(p.code).startsWith(termo) || nomeGrupo(g).toLowerCase().includes(termo)) : itens;
+                                        return (
+                                            <div key={g} className="px-3 py-1.5">
+                                                <div className="flex items-center gap-3">
+                                                    <Caixa marcado={sel} meio={!sel && nAv > 0} desab={fixo(g)} onClick={() => togGrupo(g)} titulo={'Grupo ' + g} />
+                                                    <button type="button" onClick={() => setAberto(a => ({ ...a, [g]: !a[g] }))} className="flex-1 min-w-0 text-left flex items-center gap-2">
+                                                        <span className="text-xs font-mono" style={{ color: '#8b7cff' }}>{g}</span>
+                                                        <span className="text-sm truncate" style={{ color: '#e4e4ea' }}>{nomeGrupo(g)}</span>
+                                                        {fixo(g) && <span className="text-[10px] rounded-full px-2" style={{ background: '#ffffff10', color: '#9a9aa6' }}>sempre sem desconto</span>}
+                                                        {!sel && nAv > 0 && <span className="text-[10px] rounded-full px-2" style={{ background: '#8b7cff22', color: '#c4bcff' }}>{nAv} item(ns)</span>}
+                                                        <span className="ml-auto text-[11px] shrink-0" style={{ color: '#9a9aa6' }}>{itens.length ? itens.length + ' itens ' + (abrir ? '▴' : '▾') : ''}</span>
+                                                    </button>
+                                                </div>
+                                                {abrir && lista.length > 0 && (
+                                                    <div className="mt-1.5 ml-8 space-y-1">
+                                                        {lista.map(p => { const c = String(p.code); return (
+                                                            <div key={c} className="flex items-center gap-2">
+                                                                <Caixa marcado={sel || itensSel.has(c)} desab={sel} onClick={() => togItem(c)} titulo={'Item ' + c} />
+                                                                <span className="text-[11px] font-mono shrink-0" style={{ color: '#8b7cff' }}>{c}</span>
+                                                                <span className="text-xs truncate" style={{ color: sel ? '#9a9aa6' : '#d4d4dc' }}>{p.name}</span>
+                                                            </div>
+                                                        ); })}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            );
+                        })}
                     </div>
                 </div>
             );
@@ -10084,6 +10209,9 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.78.0', data: '16/12/2026', areas: ['site','app'], itens: [
+                    '🗂️ Grupos sem desconto: em vez de digitar os números, agora é por caixinhas — separado por categoria (Carnes, Frios, Laticínios...), com "marcar todos" em cada categoria, botão "Marcar todas as carnes", busca, e dá pra abrir o grupo e marcar só alguns itens'
+                ] },
             { versao: '2.77.0', data: '16/12/2026', areas: ['site','app'], itens: [
                     '🚫 Grupos sem desconto: os itens travados agora saem pelo preço à vista da tabela, mas com o "de" riscado 3% mais caro (ex.: ~R$ 47,32~ por R$ 45,90) — no orçamento, nas artes e no pedido, sem dar os 3% em cima'
                 ] },
@@ -17532,24 +17660,18 @@
                                                             <span className="text-xl">🚫</span>
                                                             <p className="text-sm font-bold" style={{ color: '#f4f4f6' }}>Grupos sem desconto</p>
                                                         </div>
-                                                        <p className="text-xs mt-1 leading-relaxed" style={{ color: '#9a9aa6' }}>Trava o desconto desses grupos pra todo mundo e mostra um aviso uma vez por dia.</p>
+                                                        <p className="text-xs mt-1 leading-relaxed" style={{ color: '#9a9aa6' }}>Marque os grupos (ou itens soltos) que ficam sem desconto pra todo mundo. Eles saem pelo à vista com o "de" riscado 3% acima. <b>Ligue a chave</b> pra valer.</p>
                                                     </div>
                                                     <button type="button" role="switch" aria-label="Ligar ou desligar grupos sem desconto" aria-checked={!!bloqueioDesconto.ativo} onClick={() => salvarBloqueioDesconto({ ativo: !bloqueioDesconto.ativo })} className={`prumo-lite-switch ${bloqueioDesconto.ativo ? 'is-on' : ''}`}>
                                                         <span></span>
                                                     </button>
                                                 </div>
-                                                <div className="grid grid-cols-2 gap-3">
-                                                    <label className="text-xs font-bold" style={{ color: '#b4b4c0' }}>Grupos (2 primeiros dígitos)
-                                                        <input type="text" inputMode="numeric" defaultValue={(bloqueioDesconto.grupos || []).join(', ')} key={(bloqueioDesconto.grupos || []).join(',')} placeholder="80"
-                                                            onBlur={e => { const g = e.target.value.split(/[^0-9]+/).filter(Boolean); salvarBloqueioDesconto({ grupos: g }); }}
-                                                            className="mt-1 w-full rounded-xl px-3 py-2 text-sm" style={CAMPO_ESCURO} />
-                                                    </label>
-                                                    <label className="text-xs font-bold" style={{ color: '#b4b4c0' }}>Até o dia (opcional)
-                                                        <input type="date" value={bloqueioDesconto.ate || ''} onChange={e => salvarBloqueioDesconto({ ate: e.target.value })}
-                                                            className="mt-1 w-full rounded-xl px-3 py-2 text-sm" style={CAMPO_ESCURO} />
-                                                    </label>
-                                                </div>
-                                                <p className="text-[11px]" style={{ color: '#9a9aa6' }}>{gruposSemDescontoHoje().length ? <><b>Valendo agora:</b> grupo(s) {gruposSemDescontoHoje().join(', ')} sem desconto{bloqueioDesconto.ate ? ' até ' + bloqueioDesconto.ate.split('-').reverse().join('/') : ' até você desligar'}.</> : <><b>Desligado:</b> o desconto desses grupos está normal.</>}</p>
+                                                <SeletorSemDesconto bloqueio={bloqueioDesconto} salvar={salvarBloqueioDesconto} products={products} />
+                                                <label className="block text-xs font-bold" style={{ color: '#b4b4c0' }}>Até o dia (opcional — vazio = até segunda ordem)
+                                                    <input type="date" value={bloqueioDesconto.ate || ''} onChange={e => salvarBloqueioDesconto({ ate: e.target.value })}
+                                                        className="mt-1 w-full rounded-xl px-3 py-2 text-sm" style={CAMPO_ESCURO} />
+                                                </label>
+                                                <p className="text-[11px]" style={{ color: '#9a9aa6' }}>{(gruposSemDescontoHoje().length || itensSemDescontoHoje().length) ? <><b>Valendo agora:</b> {gruposSemDescontoHoje().map(nomeGrupo).join(', ')}{itensSemDescontoHoje().length ? (gruposSemDescontoHoje().length ? ' + ' : '') + itensSemDescontoHoje().length + ' item(ns) avulso(s)' : ''} sem desconto{bloqueioDesconto.ate ? ' até ' + bloqueioDesconto.ate.split('-').reverse().join('/') : ' até você desligar'}.</> : <><b>Desligado:</b> o desconto desses grupos está normal.</>}</p>
                                             </div>
                                         </div>
                                     )}

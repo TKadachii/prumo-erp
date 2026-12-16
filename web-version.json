@@ -1,8 +1,8 @@
 {
-    "version":  308,
-    "versao":  "2.77.0",
+    "version":  309,
+    "versao":  "2.78.0",
     "data":  "16/12/2026",
     "itens":  [
-                  "🚫 Grupos sem desconto: os itens travados agora saem pelo preço à vista da tabela, mas com o \"de\" riscado 3% mais caro (ex.: ~R$ 47,32~ por R$ 45,90) — no orçamento, nas artes e no pedido, sem dar os 3% em cima"
+                  "🗂️ Grupos sem desconto: em vez de digitar os números, agora é por caixinhas — separado por categoria (Carnes, Frios, Laticínios...), com \"marcar todos\" em cada categoria, botão \"Marcar todas as carnes\", busca, e dá pra abrir o grupo e marcar só alguns itens"
               ]
 }
