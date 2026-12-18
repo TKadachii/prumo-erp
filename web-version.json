@@ -1,8 +1,8 @@
 {
-    "version":  309,
-    "versao":  "2.78.0",
-    "data":  "16/12/2026",
+    "version":  310,
+    "versao":  "2.79.0",
+    "data":  "18/12/2026",
     "itens":  [
-                  "🗂️ Grupos sem desconto: em vez de digitar os números, agora é por caixinhas — separado por categoria (Carnes, Frios, Laticínios...), com \"marcar todos\" em cada categoria, botão \"Marcar todas as carnes\", busca, e dá pra abrir o grupo e marcar só alguns itens"
+                  "🔔 Disparos: nova categoria \"Mudou de preço\" — mostra os itens que subiram ou abaixaram (na última mudança ou em 7 dias), acha quem compra cada um e manda pra cada cliente só os itens dele, com o preço de antes e o de agora. Dá pra desmarcar item, escolher só os que abaixaram ou só os que subiram e mudar o texto"
               ]
 }

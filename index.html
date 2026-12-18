@@ -535,7 +535,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 309;
+        const APP_BUILD_VERSION = 310;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -10209,6 +10209,9 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.79.0', data: '18/12/2026', areas: ['site','app'], itens: [
+                    '🔔 Disparos: nova categoria "Mudou de preço" — mostra os itens que subiram ou abaixaram (na última mudança ou em 7 dias), acha quem compra cada um e manda pra cada cliente só os itens dele, com o preço de antes e o de agora. Dá pra desmarcar item, escolher só os que abaixaram ou só os que subiram e mudar o texto'
+                ] },
             { versao: '2.78.0', data: '16/12/2026', areas: ['site','app'], itens: [
                     '🗂️ Grupos sem desconto: em vez de digitar os números, agora é por caixinhas — separado por categoria (Carnes, Frios, Laticínios...), com "marcar todos" em cada categoria, botão "Marcar todas as carnes", busca, e dá pra abrir o grupo e marcar só alguns itens'
                 ] },
@@ -15379,6 +15382,68 @@
             const [busca, setBusca] = useState('');
             const [produtosAlvo, setProdutosAlvo] = useState(new Set()); // códigos dos produtos p/ segmentar quem compra
             const [buscaProd, setBuscaProd] = useState('');
+            // 🔔 MUDOU DE PREÇO (v2.79.0): avisa quem compra os itens que subiram ou abaixaram. A comparação é
+            // com o histórico de tabelas da nuvem (`pdf_versions`), então vale em qualquer aparelho.
+            const AVISO_PRECO_PADRAO = '{saudacao}, {contato}! Tudo bem?\n\nPassando pra avisar que mudou o preço de item que você costuma comprar:\n\n{mudancas}\n\nQualquer coisa é só me chamar! {vendedor}';
+            const modoAviso = filtro === 'mudou';
+            const [textoAviso, setTextoAviso] = useState(() => { try { return window.localStorage.getItem('prumo_aviso_preco_txt') || AVISO_PRECO_PADRAO; } catch (e) { return AVISO_PRECO_PADRAO; } });
+            useEffect(() => { try { window.localStorage.setItem('prumo_aviso_preco_txt', textoAviso); } catch (e) {} }, [textoAviso]);
+            const [direcaoAviso, setDirecaoAviso] = useState('tudo'); // tudo | baixou | subiu
+            const [baseAviso, setBaseAviso] = useState('ultima');     // ultima | semana
+            const [maxAviso, setMaxAviso] = useState(10);             // itens por mensagem (0 = todos)
+            const [foraAviso, setForaAviso] = useState(new Set());    // itens que o vendedor desmarcou
+            const [refsAviso, setRefsAviso] = useState(null);         // null = ainda não buscou
+            useEffect(() => {
+                if (!modoAviso || !products.length) return;
+                let vivo = true;
+                setRefsAviso(null);
+                const mapa = (v) => { const m = new Map(); ((v && v.products) || []).forEach(p => { const n = Number(p.originalPrice); if (n > 0) m.set(String(p.code), n); }); return m; };
+                const dataDe = (v) => v && v.updatedAt ? (v.updatedAt.toDate ? v.updatedAt.toDate() : new Date(v.updatedAt)) : null;
+                const pega = (antes) => db.collection('pdf_versions').where('updatedAt', '<', antes).orderBy('updatedAt', 'desc').limit(3).get()
+                    .then(s => s.docs.map(d => d.data()).find(v => !v.ignorada) || null);
+                const mudouAlgo = (m) => products.some(p => p.ativo !== false && m.has(String(p.code)) && Math.abs(m.get(String(p.code)) - Number(p.originalPrice)) >= 0.01);
+                const zero = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+                (async () => {
+                    try {
+                        const hoje = zero(new Date());
+                        const semana = await pega(new Date(hoje.getTime() - 7 * 86400000));
+                        // Última tabela DIFERENTE da atual: se hoje ainda não carregou tabela nova, a de ontem é
+                        // igual à de agora — volta mais um dia (até 5 vezes) pra achar a mudança mais recente.
+                        let antes = hoje, ultima = null;
+                        for (let i = 0; i < 5; i++) {
+                            const v = await pega(antes);
+                            if (!v) break;
+                            ultima = v;
+                            if (mudouAlgo(mapa(v))) break;
+                            antes = zero(dataDe(v));
+                        }
+                        if (vivo) setRefsAviso({ ultima: ultima && { mapa: mapa(ultima), data: dataDe(ultima) }, semana: semana && { mapa: mapa(semana), data: dataDe(semana) } });
+                    } catch (e) { if (vivo) setRefsAviso({ erro: true }); }
+                })();
+                return () => { vivo = false; };
+            }, [modoAviso, products]);
+            const refAviso = refsAviso && refsAviso[baseAviso];
+            // Preço que o CLIENTE vê (com a regra de desconto), antes e agora. Maior variação primeiro.
+            const mudancasTodas = useMemo(() => {
+                if (!modoAviso || !refAviso) return [];
+                return products.filter(p => p.ativo !== false && !lnSet.has(String(p.code)) && refAviso.mapa.has(String(p.code))).map(p => {
+                    const de = checkDiscountRules(p.code, p.name, refAviso.mapa.get(String(p.code))).unitFinalPrice;
+                    const por = checkDiscountRules(p.code, p.name, p.originalPrice).unitFinalPrice;
+                    return { p, code: String(p.code), de, por, pct: de > 0 ? (por - de) / de * 100 : 0 };
+                }).filter(m => m.de > 0 && m.por > 0 && Math.abs(m.por - m.de) >= 0.01).sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
+            }, [modoAviso, refAviso, products, listaNegra]);
+            const mudancasVisiveis = mudancasTodas.filter(m => direcaoAviso === 'tudo' || (direcaoAviso === 'baixou' ? m.pct < 0 : m.pct > 0));
+            const mudancasAtivas = mudancasVisiveis.filter(m => !foraAviso.has(m.code));
+            // só os itens que ESTE cliente (ou as lojas do mesmo número) compra
+            const mudancasDe = (clientes) => {
+                const compra = new Set(clientes.flatMap(c => (c.history || []).map(String)));
+                const l = mudancasAtivas.filter(m => compra.has(m.code));
+                return maxAviso ? l.slice(0, maxAviso) : l;
+            };
+            const textoMudancas = (lista) => {
+                const bloco = (titulo, l) => l.length ? titulo + '\n\n' + l.map(m => `Cod: *${m.code}*\n*${m.p.name}*\n${m.pct < 0 ? 'De' : 'Era'} ~${formatPrice(m.de)}~ ${m.pct < 0 ? 'por' : 'agora'} *${formatPrice(m.por)}/kg*`).join('\n\n') : '';
+                return [bloco('📉 *ABAIXOU*', lista.filter(m => m.pct < 0)), bloco('📈 *SUBIU*', lista.filter(m => m.pct > 0))].filter(Boolean).join('\n\n' + SEPARADOR_ZAP + '\n');
+            };
             const [selecionados, setSelecionados] = useState(new Set());
             const [emCampanha, setEmCampanha] = useState(false);
             const [avisoAuditoriaCampanha, setAvisoAuditoriaCampanha] = useState(false);
@@ -15438,6 +15503,7 @@
             // Recomenda produtos conforme o modo (histórico = já comprou / novos = ainda não comprou)
             const recomendarProdutos = (c, n) => {
                 if (!products.length) return [];
+                if (modoAviso) return mudancasDe([c]).map(m => m.p); // 🔔 aviso de mudança: só o que ele compra e mudou
                 const histCodes = (c.history || []).map(String);
                 const histSet = new Set(histCodes);
                 let cands = [];
@@ -15617,6 +15683,15 @@
             // pra todas as lojas), então uma lista só serve pra todas. Com 1 loja, sai igual a antes.
             const personalizarGrupo = (clientes) => {
                 const c = clientes[0];
+                if (modoAviso) {
+                    const muds = textoMudancas(mudancasDe(clientes));
+                    return textoAviso
+                        .replace(/\{nome\}/gi, () => clientes.map(cl => cl.name).filter(Boolean).join(' / '))
+                        .replace(/\{contato\}/gi, () => c.contactName || c.name || '')
+                        .replace(/\{saudacao\}/gi, () => saudacao())
+                        .replace(/\{vendedor\}/gi, () => nomeVendedor())
+                        .replace(/\{(mudancas|ofertas)\}/gi, () => muds);
+                }
                 const vistos = new Set();
                 const doHistorico = [];
                 if (incluirProduto) clientes.forEach(cl => recomendarProdutos(cl, qtdProdutos).forEach(p => {
@@ -15700,6 +15775,8 @@
             }, [listaNegra]);
             // escolhe o filtro; "baixou" já marca os produtos que abaixaram e ajusta a oferta
             const escolherFiltro = (k) => {
+                // entrar/sair do aviso troca a mensagem inteira: zera a seleção pra ninguém receber o texto errado
+                if ((k === 'mudou') !== modoAviso) setSelecionados(new Set());
                 setFiltro(k);
                 if (k === 'baixou') {
                     setProdutosAlvo(new Set(baixaram));
@@ -15718,11 +15795,12 @@
                 else if (filtro === 'comtel') base = clients.filter(c => temTel(c));
                 else if (filtro === 'semtel') base = clients.filter(c => !temTel(c));
                 else if (filtro === 'comhist') base = clients.filter(c => lvl(c) > 0);
+                else if (filtro === 'mudou') base = clients.filter(c => mudancasDe([c]).length > 0);
                 else if (filtro === 'produto' || filtro === 'baixou') base = produtosAlvo.size === 0 ? [] : clients.filter(c => (c.history || []).some(code => produtosAlvo.has(String(code))));
                 const q = busca.trim().toLowerCase();
                 if (q) base = base.filter(c => (c.name || '').toLowerCase().includes(q) || String(c.code || '').toLowerCase().includes(q));
                 return base;
-            }, [clients, filtro, busca, produtosAlvo]);
+            }, [clients, filtro, busca, produtosAlvo, mudancasTodas, direcaoAviso, foraAviso]);
 
             // 📵 PDF com quem está na lista "Sem número" (respeita a busca), pra ir atrás do telefone
             const [gerandoRelatorio, setGerandoRelatorio] = useState(false);
@@ -15745,13 +15823,14 @@
             const marcarTodos = () => setSelecionados(new Set(lista.map(c => c.id)));
             const limparSel = () => setSelecionados(new Set());
 
-            const alvos = clients.filter(c => selecionados.has(c.id));
+            const alvos = clients.filter(c => selecionados.has(c.id) && (!modoAviso || mudancasDe([c]).length > 0)); // no aviso, quem ficou sem item desmarcado não recebe nada
             const comTelefone = alvos.filter(c => numerosDoCliente(c).length);
             const semTelefone = alvos.filter(c => !numerosDoCliente(c).length);
             const destinos = montarDestinos(comTelefone);
             const juntadas = destinos.filter(d => d.clientes.length > 1);
             const comVariosCompradores = comTelefone.filter(c => numerosDoCliente(c).length > 1);
             const auditoriaPrecos = useMemo(() => {
+                if (modoAviso) return []; // o aviso só leva item que está na tabela de hoje
                 const clientesSelecionados = clients.filter(c => selecionados.has(c.id));
                 return products.filter(produtoForaTabelaHoje).map(p => {
                     const code = String(p.code);
@@ -15760,7 +15839,7 @@
                 // v2.67.0 (pedido do Bruno 27/11): só o grupo 16 (boi no osso) pede preço aqui; o resto fora da
                 // tabela fica de fora da campanha sem perguntar (já sai das ofertas automáticas).
                 }).filter(it => it.code.startsWith('16') && (it.clientes > 0 || produtosAlvo.has(it.code))).sort((a, b) => b.clientes - a.clientes || a.name.localeCompare(b.name, 'pt-BR'));
-            }, [products, clients, selecionados, produtosAlvo]);
+            }, [products, clients, selecionados, produtosAlvo, modoAviso]);
 
             const iniciar = (precosConfirmados) => {
                 if (destinos.length === 0) { showMessage('Selecione ao menos 1 cliente com telefone cadastrado.', 'error'); return; }
@@ -15839,7 +15918,7 @@
 
             // ===== MODO CAMPANHA (passo a passo) =====
             if (emCampanha && atual) {
-                const prodsRec = incluirProduto ? [...new Map(atual.clientes.flatMap(c => recomendarProdutos(c, qtdProdutos)).map(p => [String(p.code), p])).values()] : [];
+                const prodsRec = (incluirProduto || modoAviso) ? [...new Map(atual.clientes.flatMap(c => recomendarProdutos(c, qtdProdutos)).map(p => [String(p.code), p])).values()] : [];
                 return (
                     <div className="animate-in fade-in max-w-2xl mx-auto">
                         <div className="flex justify-between items-center mb-4">
@@ -15858,7 +15937,7 @@
                                     {atual.clientes.length > 1 && <p className="text-[11px] font-bold text-emerald-700 mt-0.5">🏪 {atual.clientes.length} lojas no mesmo número ({atual.codigos.join(', ')}) — vai uma mensagem só, sem item repetido</p>}
                                 </div>
                             </div>
-                            {prodsRec.length > 0 && <div className="bg-rose-50 border border-rose-100 rounded-xl p-3 mb-3 text-xs text-rose-700"><span className="font-bold">{prodsRec.length} oferta(s) incluídas:</span> {prodsRec.map(p => p.code).join(', ')}</div>}
+                            {prodsRec.length > 0 && <div className="bg-rose-50 border border-rose-100 rounded-xl p-3 mb-3 text-xs text-rose-700"><span className="font-bold">{prodsRec.length} {modoAviso ? 'mudança(s) de preço' : 'oferta(s) incluídas'}:</span> {prodsRec.map(p => p.code).join(', ')}</div>}
                             <div className="mb-3"><AlertaProdutosForaTabela produtos={prodsRec} /></div>
                             <div className="prumo-message-bubble rounded-2xl p-4 mb-4">
                                 <pre className="font-sans text-sm whitespace-pre-wrap text-slate-800">{mensagemDe(atual)}</pre>
@@ -15908,6 +15987,8 @@
                 );
             }
 
+            const clienteDaPrevia = modoAviso ? (alvos[0] || lista[0]) : clients[0];
+
             // ===== MODO CONFIGURAÇÃO =====
             return (
                 <div className="animate-in fade-in space-y-6">
@@ -15931,6 +16012,24 @@
                         {/* Composer */}
                         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
                             <h3 className="font-bold text-slate-800 flex items-center gap-2"><div className="h-5 w-5 text-rose-600"><IconWand/></div> Mensagem</h3>
+                            {modoAviso && (<>
+                                <p className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">🔔 Aviso de mudança de preço: cada cliente recebe só os itens que ele compra e que mudaram.</p>
+                                <textarea value={textoAviso} onChange={e => setTextoAviso(e.target.value)} rows="8" className="w-full p-3 bg-slate-50 border rounded-xl text-sm outline-none focus:border-emerald-500 resize-none font-mono"></textarea>
+                                {!/\{(mudancas|ofertas)\}/i.test(textoAviso) && <p className="text-xs font-bold text-red-600">⚠️ Falta o {'{mudancas}'} no texto — sem ele os preços não vão na mensagem.</p>}
+                                <div className="flex flex-wrap gap-1.5">
+                                    {['{mudancas}', '{contato}', '{nome}', '{saudacao}', '{vendedor}'].map(v => (
+                                        <button key={v} onClick={() => setTextoAviso(textoAviso + (v === '{mudancas}' ? '\n\n' : ' ') + v)} className={`text-[11px] font-mono font-bold px-2 py-1 rounded-md transition-colors ${v === '{mudancas}' ? 'bg-rose-100 hover:bg-rose-200 text-rose-700' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'}`}>{v}</button>
+                                    ))}
+                                    <button onClick={() => setTextoAviso(AVISO_PRECO_PADRAO)} className="ml-auto text-[11px] font-bold px-2 py-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200">↩️ Texto padrão</button>
+                                </div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-xs font-bold text-slate-500">Máximo de itens por mensagem:</span>
+                                    {[[5, '5'], [10, '10'], [20, '20'], [0, 'Todos']].map(([n, lbl]) => (
+                                        <button key={n} onClick={() => setMaxAviso(n)} className={`h-7 px-3 rounded-lg text-xs font-bold transition-colors ${maxAviso === n ? 'bg-rose-700 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}`}>{lbl}</button>
+                                    ))}
+                                </div>
+                            </>)}
+                            {!modoAviso && (<>
                             {/* Abinhas de presets */}
                             <div className="flex items-center gap-1 flex-wrap">
                                 {presets.map(p => (
@@ -16003,20 +16102,21 @@
                                     </>
                                 )}
                             </div>
+                            </>)}
                             {/* Pré-visualização da mensagem */}
-                            {clients.length > 0 && (
+                            {clienteDaPrevia && (
                                 <div className="prumo-zap-preview">
                                     <div className="prumo-zap-preview-head">
-                                        <span className="prumo-zap-preview-avatar">{(clients[0].name || clients[0].fantasia || 'C').charAt(0).toUpperCase()}</span>
+                                        <span className="prumo-zap-preview-avatar">{(clienteDaPrevia.name || clienteDaPrevia.fantasia || 'C').charAt(0).toUpperCase()}</span>
                                         <span>
                                             <strong>Prévia da mensagem</strong>
-                                            <small>Como o primeiro cliente receberá</small>
+                                            <small>{modoAviso ? 'Como ' + (clienteDaPrevia.name || 'o primeiro cliente') + ' receberá' : 'Como o primeiro cliente receberá'}</small>
                                         </span>
                                         <span className="prumo-zap-preview-status">WhatsApp</span>
                                     </div>
                                     <div className="prumo-zap-preview-chat">
                                         <div className="prumo-zap-preview-bubble">
-                                            <pre className="font-sans text-xs whitespace-pre-wrap">{personalizar(clients[0])}</pre>
+                                            <pre className="font-sans text-xs whitespace-pre-wrap">{personalizar(clienteDaPrevia)}</pre>
                                             <span className="prumo-zap-preview-time">agora&nbsp; ✓✓</span>
                                         </div>
                                     </div>
@@ -16031,7 +16131,7 @@
                                 <span className="text-xs font-bold text-emerald-600">{selecionados.size} selecionado(s)</span>
                             </div>
                             <div className="flex flex-wrap gap-1.5 mb-3">
-                                {[['todos', 'Todos'], ['produto', '📦 Por produto'], ['baixou', '📉 Abaixou de preço'], ['top', '🔥 Compra mais'], ['comhist', '🛒 Com histórico'], ['atencao', '⚠️ Atenção'], ['inativos', '🚨 Inativos'], ['comtel', '📱 Com número'], ['semtel', '📵 Sem número']].map(([k, lbl]) => (
+                                {[['todos', 'Todos'], ['produto', '📦 Por produto'], ['mudou', '🔔 Mudou de preço'], ['baixou', '📉 Abaixou de preço'], ['top', '🔥 Compra mais'], ['comhist', '🛒 Com histórico'], ['atencao', '⚠️ Atenção'], ['inativos', '🚨 Inativos'], ['comtel', '📱 Com número'], ['semtel', '📵 Sem número']].map(([k, lbl]) => (
                                     <button key={k} onClick={() => escolherFiltro(k)} className={`text-xs font-bold px-3 py-1.5 rounded-lg transition-colors ${filtro === k ? 'bg-rose-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{lbl}{k === 'baixou' && baixaram.length ? ' (' + baixaram.length + ')' : ''}</button>
                                 ))}
                             </div>
@@ -16039,6 +16139,47 @@
                                 <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3 mb-3">
                                     <p className="text-xs font-bold text-slate-600">📵 {lista.length} cliente(s) sem telefone. Baixe a lista com CNPJ e endereço pra correr atrás do número.</p>
                                     <button onClick={baixarRelatorioSemNumero} disabled={gerandoRelatorio || !lista.length} className="text-xs font-bold px-3 py-2 rounded-lg bg-rose-700 text-white hover:bg-rose-800 disabled:opacity-50">{gerandoRelatorio ? '⏳ Gerando…' : '📄 Baixar relatório (PDF)'}</button>
+                                </div>
+                            )}
+                            {/* 🔔 Itens que mudaram de preço (subiu/abaixou) — desmarcar tira da mensagem */}
+                            {modoAviso && (
+                                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3 space-y-2">
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {[['ultima', 'Última mudança'], ['semana', 'Últimos 7 dias']].map(([k, lbl]) => (
+                                            <button key={k} onClick={() => setBaseAviso(k)} className={`text-[11px] font-bold px-2.5 py-1 rounded-lg transition-colors ${baseAviso === k ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}`}>{lbl}</button>
+                                        ))}
+                                        <span className="w-2"></span>
+                                        {[['tudo', 'Tudo', mudancasTodas.length], ['baixou', '📉 Abaixou', mudancasTodas.filter(m => m.pct < 0).length], ['subiu', '📈 Subiu', mudancasTodas.filter(m => m.pct > 0).length]].map(([k, lbl, n]) => (
+                                            <button key={k} onClick={() => setDirecaoAviso(k)} className={`text-[11px] font-bold px-2.5 py-1 rounded-lg transition-colors ${direcaoAviso === k ? 'bg-rose-700 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}`}>{lbl} ({n})</button>
+                                        ))}
+                                    </div>
+                                    <p className="text-xs font-bold text-amber-700">{!products.length ? 'Importe a tabela de produtos primeiro.'
+                                        : !refsAviso ? '⏳ Comparando com as tabelas anteriores…'
+                                        : refsAviso.erro ? '⚠️ Não consegui buscar as tabelas anteriores. Confira a internet e abra este filtro de novo.'
+                                        : !refAviso ? 'Ainda não tem tabela anterior guardada pra comparar.'
+                                        : mudancasVisiveis.length ? `${mudancasAtivas.length} de ${mudancasVisiveis.length} item(ns) marcados, comparando com a tabela de ${refAviso.data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}. Desmarque o que não quer avisar.`
+                                        : 'Nenhum preço mudou nesse período.'}</p>
+                                    {mudancasVisiveis.length > 0 && (<>
+                                        <div className="flex gap-2">
+                                            <button onClick={() => setForaAviso(new Set([...foraAviso].filter(c => !mudancasVisiveis.some(m => m.code === c))))} className="text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 px-2 py-1 rounded-lg">Marcar todos</button>
+                                            <button onClick={() => setForaAviso(new Set([...foraAviso, ...mudancasVisiveis.map(m => m.code)]))} className="text-[11px] font-bold text-slate-500 hover:bg-slate-100 px-2 py-1 rounded-lg">Desmarcar todos</button>
+                                        </div>
+                                        <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
+                                            {mudancasVisiveis.map(m => {
+                                                const on = !foraAviso.has(m.code), qtd = clientesPorProduto[m.code] || 0;
+                                                return (
+                                                    <div key={m.code} onClick={() => setForaAviso(prev => { const s = new Set(prev); s.has(m.code) ? s.delete(m.code) : s.add(m.code); return s; })} className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 p-1.5 rounded-lg cursor-pointer border ${on ? 'bg-rose-100 border-rose-300' : 'bg-white border-slate-100 hover:border-rose-200'}`}>
+                                                        <input type="checkbox" readOnly checked={on} className="h-3.5 w-3.5 rounded text-rose-600 flex-shrink-0 pointer-events-none"/>
+                                                        <span className="bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded font-mono font-bold text-[10px] flex-shrink-0">{m.code}</span>
+                                                        <span className="text-xs font-bold text-slate-700 truncate flex-1 min-w-0">{m.p.name}</span>
+                                                        <EstoqueBadge produto={m.p} compacto />
+                                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${qtd > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'}`} title="Clientes que compram">{qtd} 👤</span>
+                                                        <span className="w-full pl-6 text-[11px] text-slate-500">{formatPrice(m.de)} → <b className={m.pct < 0 ? 'text-emerald-600' : 'text-red-500'}>{formatPrice(m.por)} {m.pct < 0 ? '📉' : '📈'} {m.pct > 0 ? '+' : ''}{m.pct.toFixed(1).replace('.', ',')}%</b></span>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </>)}
                                 </div>
                             )}
                             {/* 📦/📉 Seletor de produtos: escolhe produtos (ou os que abaixaram) e o sistema lista quem já compra */}
@@ -16084,7 +16225,7 @@
                                     const semTel = !waNumber(c.phone);
                                     const editando = phoneEditId === c.id;
                                     const editandoComprador = phoneEditId === c.id + '|comprador';
-                                    const semHist = incluirProduto && products.length > 0 && recomendarProdutos(c, 1).length === 0;
+                                    const semHist = !modoAviso && incluirProduto && products.length > 0 && recomendarProdutos(c, 1).length === 0;
                                     return (
                                         <div key={c.id} className={`p-2 rounded-lg border ${selecionados.has(c.id) ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-slate-100 hover:border-slate-200'}`}>
                                             <div className="flex items-center gap-2.5">
@@ -16124,7 +16265,7 @@
                                         </div>
                                     );
                                 })}
-                                {lista.length === 0 && <p className="text-center text-slate-400 text-sm py-6">{(filtro === 'produto' || filtro === 'baixou') && produtosAlvo.size === 0 ? (filtro === 'baixou' ? 'Nenhum produto abaixou de preço (ou ninguém compra os que caíram). Carregue uma nova Tabela do Dia.' : 'Escolha um produto acima ☝️ pra ver quem compra.') : 'Nenhum cliente neste filtro.'}</p>}
+                                {lista.length === 0 && <p className="text-center text-slate-400 text-sm py-6">{modoAviso ? (refsAviso ? 'Nenhum cliente seu compra os itens marcados acima.' : 'Comparando preços…') : (filtro === 'produto' || filtro === 'baixou') && produtosAlvo.size === 0 ? (filtro === 'baixou' ? 'Nenhum produto abaixou de preço (ou ninguém compra os que caíram). Carregue uma nova Tabela do Dia.' : 'Escolha um produto acima ☝️ pra ver quem compra.') : 'Nenhum cliente neste filtro.'}</p>}
                             </div>
                         </div>
                     </div>
