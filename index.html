@@ -535,7 +535,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 311;
+        const APP_BUILD_VERSION = 312;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -3725,9 +3725,15 @@
         };
         // ⚠️ Tira o que não tem saldo, MAS só se ainda sobrar gente pra ofertar. Tabela antiga sem a
         // coluna EST-VENDA (ou dia em que tudo zerou) não pode deixar a campanha sair vazia.
+        // 🥩 Grupos 16 (boi no osso) e 27 (bandas) quase nunca têm saldo no sistema, mas vendem do mesmo jeito
+        // (Bruno, 18/12): entram nas ofertas mesmo zerados. Preço abaixo de R$ 1 é preço de enfeite (ex.: 1614
+        // FILE MIGNON a 0,49) e não vai pro cliente.
+        const vendeSemEstoque = (p) => /^(16|27)\d{2,3}$/.test(String((p && p.code) || '').trim()) && Number(p.originalPrice) >= 1;
+        const temParaOfertar = (p) => { const n = estoqueNivel(p); return n === 'ok' || n === 'baixo' || vendeSemEstoque(p); };
         const comEstoque = (lista, minimo) => {
-            const tem = (lista || []).filter(p => { const n = estoqueNivel(p); return n === 'ok' || n === 'baixo'; });
-            return tem.length >= Math.max(1, minimo || 1) ? tem : (lista || []).slice();
+            const validos = (lista || []).filter(p => !(/^(16|27)/.test(String(p.code)) && Number(p.originalPrice) < 1)); // preço de enfeite nunca sai (sal a 0,90 é preço real, fica)
+            const tem = validos.filter(temParaOfertar);
+            return tem.length >= Math.max(1, minimo || 1) ? tem : validos;
         };
 
         const EstoqueBadge = ({ produto, compacto }) => {
@@ -6609,7 +6615,7 @@
             const e = lerEstoque(p && p.kgUn);
             return e.tem ? e.un : 0;
         };
-        const produtoServeParaOferta = (p) => !!p && !produtoForaTabelaHoje(p) && !ehPaleteOuIndustria(p) && disponivelParaOferta(p) >= OFERTA_MIN_DISPONIVEL;
+        const produtoServeParaOferta = (p) => !!p && !produtoForaTabelaHoje(p) && !ehPaleteOuIndustria(p) && (disponivelParaOferta(p) >= OFERTA_MIN_DISPONIVEL || vendeSemEstoque(p));
         const codigosPorPalavraDoPerfil = (perfil, products) => {
             const palavras = perfil.palavras.map(normalizeForSearch);
             return products.filter(p => p.ativo !== false && palavras.some(k => normalizeForSearch(p.name).includes(k))).map(p => String(p.code));
@@ -10209,6 +10215,9 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.79.2', data: '18/12/2026', areas: ['site','app'], itens: [
+                    '🥩 Ofertas e Disparos: os grupos 16 (boi no osso) e 27 (bandas) agora entram mesmo sem estoque no sistema — dianteiro, traseiro e banda não somem mais da mensagem'
+                ] },
             { versao: '2.79.1', data: '18/12/2026', areas: ['site','app'], itens: [
                     '🔔 Mudou de preço: a mensagem não fala mais que subiu nem mostra o preço antigo — vai só "PREÇO ATUALIZADO" com o valor de agora (o "de/por" fica só pro que abaixou)',
                     '✨ O aviso agora leva junto 5 itens em estoque com a cara de cada cliente (dá pra desligar)'
@@ -15695,7 +15704,7 @@
                 const c = clientes[0];
                 if (modoAviso) {
                     // ✨ + 5 itens com a cara do cliente: só com saldo hoje e nunca um que acabou de mudar de preço
-                    const semSaldo = products.filter(p => !['ok', 'baixo'].includes(estoqueNivel(p)));
+                    const semSaldo = products.filter(p => !temParaOfertar(p));
                     const sug = extrasAviso ? sugestoesDoDia(c, [...semSaldo, ...mudancasTodas.map(m => m.p)]) : [];
                     const muds = textoMudancas(mudancasDe(clientes)) + (sug.length ? blocoSugestoes(sug).trimEnd() : '');
                     return textoAviso

@@ -1,9 +1,8 @@
 {
-    "version":  311,
-    "versao":  "2.79.1",
+    "version":  312,
+    "versao":  "2.79.2",
     "data":  "18/12/2026",
     "itens":  [
-                  "🔔 Mudou de preço: a mensagem não fala mais que subiu nem mostra o preço antigo — vai só \"PREÇO ATUALIZADO\" com o valor de agora (o \"de/por\" fica só pro que abaixou)",
-                  "✨ O aviso agora leva junto 5 itens em estoque com a cara de cada cliente (dá pra desligar)"
+                  "🥩 Ofertas e Disparos: os grupos 16 (boi no osso) e 27 (bandas) agora entram mesmo sem estoque no sistema — dianteiro, traseiro e banda não somem mais da mensagem"
               ]
 }
