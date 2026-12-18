@@ -535,7 +535,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 310;
+        const APP_BUILD_VERSION = 311;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -10209,6 +10209,10 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.79.1', data: '18/12/2026', areas: ['site','app'], itens: [
+                    '🔔 Mudou de preço: a mensagem não fala mais que subiu nem mostra o preço antigo — vai só "PREÇO ATUALIZADO" com o valor de agora (o "de/por" fica só pro que abaixou)',
+                    '✨ O aviso agora leva junto 5 itens em estoque com a cara de cada cliente (dá pra desligar)'
+                ] },
             { versao: '2.79.0', data: '18/12/2026', areas: ['site','app'], itens: [
                     '🔔 Disparos: nova categoria "Mudou de preço" — mostra os itens que subiram ou abaixaram (na última mudança ou em 7 dias), acha quem compra cada um e manda pra cada cliente só os itens dele, com o preço de antes e o de agora. Dá pra desmarcar item, escolher só os que abaixaram ou só os que subiram e mudar o texto'
                 ] },
@@ -15391,6 +15395,7 @@
             const [direcaoAviso, setDirecaoAviso] = useState('tudo'); // tudo | baixou | subiu
             const [baseAviso, setBaseAviso] = useState('ultima');     // ultima | semana
             const [maxAviso, setMaxAviso] = useState(10);             // itens por mensagem (0 = todos)
+            const [extrasAviso, setExtrasAviso] = useState(true);     // +5 sugestões no fim
             const [foraAviso, setForaAviso] = useState(new Set());    // itens que o vendedor desmarcou
             const [refsAviso, setRefsAviso] = useState(null);         // null = ainda não buscou
             useEffect(() => {
@@ -15441,8 +15446,13 @@
                 return maxAviso ? l.slice(0, maxAviso) : l;
             };
             const textoMudancas = (lista) => {
-                const bloco = (titulo, l) => l.length ? titulo + '\n\n' + l.map(m => `Cod: *${m.code}*\n*${m.p.name}*\n${m.pct < 0 ? 'De' : 'Era'} ~${formatPrice(m.de)}~ ${m.pct < 0 ? 'por' : 'agora'} *${formatPrice(m.por)}/kg*`).join('\n\n') : '';
-                return [bloco('📉 *ABAIXOU*', lista.filter(m => m.pct < 0)), bloco('📈 *SUBIU*', lista.filter(m => m.pct > 0))].filter(Boolean).join('\n\n' + SEPARADOR_ZAP + '\n');
+                // v2.79.1 (Bruno, 18/12): o cliente NUNCA vê que subiu — sem a palavra e sem o preço antigo, só o
+                // preço atualizado. O "de/por" aparece só no que abaixou.
+                const bloco = (titulo, l, linha) => l.length ? titulo + '\n\n' + l.map(m => `Cod: *${m.code}*\n*${m.p.name}*\n${linha(m)}`).join('\n\n') : '';
+                return [
+                    bloco('📉 *ABAIXOU*', lista.filter(m => m.pct < 0), m => `💰 De ~${formatPrice(m.de)}~ por *${formatPrice(m.por)}/kg*`),
+                    bloco('🔄 *PREÇO ATUALIZADO*', lista.filter(m => m.pct > 0), m => `💰 Valor: *${formatPrice(m.por)}/kg*`)
+                ].filter(Boolean).join('\n\n' + SEPARADOR_ZAP + '\n');
             };
             const [selecionados, setSelecionados] = useState(new Set());
             const [emCampanha, setEmCampanha] = useState(false);
@@ -15684,7 +15694,10 @@
             const personalizarGrupo = (clientes) => {
                 const c = clientes[0];
                 if (modoAviso) {
-                    const muds = textoMudancas(mudancasDe(clientes));
+                    // ✨ + 5 itens com a cara do cliente: só com saldo hoje e nunca um que acabou de mudar de preço
+                    const semSaldo = products.filter(p => !['ok', 'baixo'].includes(estoqueNivel(p)));
+                    const sug = extrasAviso ? sugestoesDoDia(c, [...semSaldo, ...mudancasTodas.map(m => m.p)]) : [];
+                    const muds = textoMudancas(mudancasDe(clientes)) + (sug.length ? blocoSugestoes(sug).trimEnd() : '');
                     return textoAviso
                         .replace(/\{nome\}/gi, () => clientes.map(cl => cl.name).filter(Boolean).join(' / '))
                         .replace(/\{contato\}/gi, () => c.contactName || c.name || '')
@@ -16028,6 +16041,10 @@
                                         <button key={n} onClick={() => setMaxAviso(n)} className={`h-7 px-3 rounded-lg text-xs font-bold transition-colors ${maxAviso === n ? 'bg-rose-700 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}`}>{lbl}</button>
                                     ))}
                                 </div>
+                                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-500">
+                                    <input type="checkbox" checked={extrasAviso} onChange={e => setExtrasAviso(e.target.checked)} className="h-4 w-4 rounded text-emerald-600"/>
+                                    ✨ Colocar junto mais {SUGESTOES_QTD} itens em estoque com a cara do cliente
+                                </label>
                             </>)}
                             {!modoAviso && (<>
                             {/* Abinhas de presets */}

@@ -1,8 +1,9 @@
 {
-    "version":  310,
-    "versao":  "2.79.0",
+    "version":  311,
+    "versao":  "2.79.1",
     "data":  "18/12/2026",
     "itens":  [
-                  "🔔 Disparos: nova categoria \"Mudou de preço\" — mostra os itens que subiram ou abaixaram (na última mudança ou em 7 dias), acha quem compra cada um e manda pra cada cliente só os itens dele, com o preço de antes e o de agora. Dá pra desmarcar item, escolher só os que abaixaram ou só os que subiram e mudar o texto"
+                  "🔔 Mudou de preço: a mensagem não fala mais que subiu nem mostra o preço antigo — vai só \"PREÇO ATUALIZADO\" com o valor de agora (o \"de/por\" fica só pro que abaixou)",
+                  "✨ O aviso agora leva junto 5 itens em estoque com a cara de cada cliente (dá pra desligar)"
               ]
 }
