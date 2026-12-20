@@ -7,6 +7,7 @@
 // mostrar as novidades da versão VELHA — e ninguém percebe, porque o texto parece certo.
 const fs = require('fs'); const path = require('path');
 const { execFileSync } = require('child_process');
+const os = require('os');
 const RAIZ = path.join(__dirname, '..');
 const src = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8');
 
@@ -35,12 +36,26 @@ checa('aguenta um web-version.json sem novidades', /\(siteUpdate && siteUpdate\.
     'sem isso, um arquivo no formato antigo derruba a tela');
 
 console.log('\n═══ 3. O GERADOR ═══');
-// Gera num diretório de teste e confere o resultado, sem tocar no arquivo de verdade.
+// ⚠️ Este teste CHAMAVA o gerador no modo normal, e o gerador escreve no repositório. Quem rodasse
+// a suíte antes de commitar levava o web-version.json alterado junto, sem perceber. Teste que mexe
+// em arquivo versionado é armadilha, não teste. Agora usa --conferir, que só lê.
 const antes = fs.readFileSync(path.join(RAIZ, 'web-version.json'), 'utf8');
-execFileSync('node', [path.join(__dirname, 'gerar-web-version.js')], { cwd: RAIZ });
-const depois = fs.readFileSync(path.join(RAIZ, 'web-version.json'), 'utf8');
-checa('rodar de novo dá exatamente o mesmo arquivo', antes === depois,
-    'o gerador não é estável — rodar duas vezes muda o resultado');
+let conferiu = true, saidaConf = '';
+try { saidaConf = execFileSync('node', [path.join(__dirname, 'gerar-web-version.js'), '--conferir'], { cwd: RAIZ, encoding: 'utf8' }); }
+catch (e) { conferiu = false; saidaConf = (e.stdout || '') + (e.stderr || ''); }
+checa('o publicado bate com o que o CHANGELOG manda gerar', conferiu, '\n        ' + saidaConf.trim().split('\n').join('\n        '));
+checa('conferir NÃO altera o arquivo do repositório',
+    fs.readFileSync(path.join(RAIZ, 'web-version.json'), 'utf8') === antes,
+    'o teste sujou o web-version.json');
+
+// E o gerador precisa ser estável: mesma entrada, mesma saída. Escreve FORA do repositório.
+const tmp = path.join(os.tmpdir(), 'prumo-wv-teste.json');
+execFileSync('node', [path.join(__dirname, 'gerar-web-version.js'), '--saida', tmp], { cwd: RAIZ });
+const um = fs.readFileSync(tmp, 'utf8');
+execFileSync('node', [path.join(__dirname, 'gerar-web-version.js'), '--saida', tmp], { cwd: RAIZ });
+checa('rodar duas vezes dá exatamente o mesmo arquivo', um === fs.readFileSync(tmp, 'utf8'),
+    'o gerador não é estável');
+try { fs.unlinkSync(tmp); } catch (e) {}
 
 // ⚠️ O aviso de reinstalar a extensão não pode aparecer DUAS vezes (na lista e na ação): repetido,
 // ele perde força justamente onde precisa ser notado.

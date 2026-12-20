@@ -1,8 +1,9 @@
 {
-    "version":  312,
-    "versao":  "2.79.2",
-    "data":  "18/12/2026",
-    "itens":  [
-                  "🥩 Ofertas e Disparos: os grupos 16 (boi no osso) e 27 (bandas) agora entram mesmo sem estoque no sistema — dianteiro, traseiro e banda não somem mais da mensagem"
-              ]
+  "version": 312,
+  "versao": "2.79.2",
+  "data": "18/12/2026",
+  "itens": [
+    "🥩 Ofertas e Disparos: os grupos 16 (boi no osso) e 27 (bandas) agora entram mesmo sem estoque no sistema — dianteiro, traseiro e banda não somem mais da mensagem"
+  ],
+  "acao": "Esta versão também muda o aplicativo do celular. Abra o app depois pra ele se atualizar."
 }

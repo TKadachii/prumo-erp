@@ -57,7 +57,7 @@ const servidor = http.createServer((req, res) => {
 (async () => {
     await new Promise(r => servidor.listen(0, r));
     const BASE = `http://localhost:${servidor.address().port}`;
-    const navegador = await chromium.launch({ headless: true });
+    const navegador = await chromium.launch(require('./achar-navegador.js').opcoesDoNavegador({ headless: true }));
     const ctx = await navegador.newContext();
     const pg = await ctx.newPage();
     const campanha = { itens: [

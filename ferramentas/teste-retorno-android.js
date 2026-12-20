@@ -35,9 +35,49 @@ console.log('OK: pedidos anteriores, voltar, tabela vazia e conteúdo inválido.
 const inicio=html.indexOf('const carregarTabela = (brutos, origem) => {');
 const fim=html.indexOf('// A extensão entrega de dois jeitos:',inicio);
 let carregados, comparacao;
-const ctx=vm.createContext({products:[{code:'1000',name:'Coração e açém 0',originalPrice:25},{code:'999',name:'Produto removido',originalPrice:10}],checkDiscountRules:(c,n,p)=>({unitFinalPrice:Number(p)*0.97}),setPriceChanges:x=>comparacao=x,setProducts:x=>carregados=x,showMessage:()=>{},window:{localStorage:{setItem:()=>{}}}});
-vm.runInContext(html.slice(inicio,fim)+'\nglobalThis.carregar=carregarTabela;',ctx);
+// ⚠️ carregarTabela foi ganhando vizinhos (mesclarTabela, a distribuição pra nuvem, o aviso de
+// preço fixo). O ambiente falso tem que acompanhar: sem eles a função estoura lá dentro, o próprio
+// try/catch dela engole o erro, e o teste só via "setProducts nunca foi chamado" — parecendo bug do
+// app. mesclarTabela entra de VERDADE (extraída do index.html), porque é dela que sai o que vai pra
+// nuvem, e isso o teste confere logo abaixo.
+let enviadoPraNuvem = null;
+const erros = [];
+// recorta contando chaves, não por tamanho fixo: a função cresce e um corte por caractere
+// envelheceria calado, que é exatamente o que acabou de acontecer com este teste.
+function recortar(marcador) {
+    const a = html.indexOf(marcador);
+    assert.ok(a >= 0, 'não achei ' + marcador + ' no index.html');
+    let p = 0, f = -1;
+    for (let k = html.indexOf('{', html.indexOf('=> {', a) + 3); k < html.length; k++) {
+        if (html[k] === '{') p++; else if (html[k] === '}') { p--; if (!p) { f = k + 1; break; } }
+    }
+    assert.ok(f > 0, 'não consegui fechar ' + marcador);
+    return html.slice(a, f);
+}
+const mescla = recortar('        const mesclarTabela = (prev, newProducts) => {');
+const ctx=vm.createContext({
+    products:[{code:'1000',name:'Coração e açém 0',originalPrice:25},{code:'999',name:'Produto removido',originalPrice:10}],
+    checkDiscountRules:(c,n,p)=>({unitFinalPrice:Number(p)*0.97}),
+    setPriceChanges:x=>comparacao=x, setProducts:x=>carregados=x,
+    showMessage:(m,t)=>{ if(t==='error') erros.push(m); },
+    window:{localStorage:{setItem:()=>{}}},
+    diaStrGlobal:()=> '2026-12-20',
+    produtoFoiExcluido:()=>false,
+    setEnviandoNuvem:()=>{}, conferirValorMaximoTabela:null,
+    distribuirTabelaNuvem:(lista)=>{ enviadoPraNuvem=lista; return Promise.resolve(); },
+    user:{id:'u1',code:'99206'},
+});
+vm.runInContext(mescla+';\n'+html.slice(inicio,fim)+'\nglobalThis.carregar=carregarTabela;',ctx);
 ctx.carregar(retorno.produtos,'extensao');
+assert.equal(erros.length,0,'carregarTabela reclamou: '+erros.join(' | '));
 assert.equal(carregados.length,1000); assert.equal(comparacao.changes[0].oldPrice,25); assert.equal(comparacao.changes[0].newPrice,23.5); assert.equal(comparacao.novos.length,999); assert.equal(comparacao.removidos,1);
+// ⚠️ A promessa escrita no comentário do próprio código: "a lista que vai pra nuvem é EXATAMENTE a
+// que fica neste aparelho". Ou seja, a MESCLADA — os 1000 da tabela nova mais o produto antigo que
+// sumiu dela, guardado como ativo:false. Mandar a lista crua apagaria o item de todo mundo.
+assert.ok(enviadoPraNuvem,'nada foi enviado pra nuvem');
+assert.equal(enviadoPraNuvem.length,1001);
+const sumido = enviadoPraNuvem.find(p=>String(p.code)==='999');
+assert.ok(sumido && sumido.ativo===false,'o produto que saiu da tabela tinha que ir pra nuvem como ativo:false');
+console.log('OK: o que vai pra nuvem é a lista mesclada, não a crua.');
 assert.equal(carregados[0].precoCartao,24.1); assert.equal(carregados[0].precosPrazo[45],26.2);
 console.log('OK: tabela importada alimenta a comparação anterior, novos e removidos.');

@@ -169,6 +169,13 @@ try {
         log(`\n   ⚠️  web-version.json está descrevendo a v${wv.versao}, mas o CHANGELOG está na v${versaoCL}.`);
         log('      A tela de atualização vai mostrar as novidades ERRADAS.');
         log('      Rode:  node ferramentas/gerar-web-version.js');
+    } else if ((() => {
+        // conferência completa (inclui o campo `acao`, que some quando o arquivo é escrito à mão —
+        // foi assim que a metade "o que você precisa fazer" ficou sem aparecer por um mês)
+        try { execSync('node ' + JSON.stringify(path.join(__dirname, 'gerar-web-version.js')) + ' --conferir', { cwd: RAIZ, stdio: 'pipe' }); return false; }
+        catch (e) { log('\n   ⚠️  ' + ((e.stdout || '') + (e.stderr || '')).trim().split('\n').join('\n   ')); return true; }
+    })()) {
+        /* já avisou acima */
     } else {
         log(`   ✅ novidades da v${wv.versao} prontas pra tela de atualização${wv.acao ? ' (com ação pro usuário)' : ''}`);
     }

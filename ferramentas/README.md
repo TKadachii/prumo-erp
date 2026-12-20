@@ -125,3 +125,26 @@ importação — usando os **mesmos detectores de coluna que estão no `index.ht
 mexer neles e quebrar a compatibilidade, o teste acusa.
 
 A última etapa precisa do SheetJS (`npm install xlsx`); sem ele, é pulada em vez de falhar.
+
+---
+
+## 🔄 `gerar-web-version.js` — as novidades da tela de atualização
+
+Monta o `web-version.json` a partir da entrada do topo do CHANGELOG. **Rode sempre antes de
+commitar uma versão nova** (já está no fluxo padrão do CONTEXTO).
+
+| Flag | O que faz |
+|---|---|
+| *(sem flag)* | gera o `web-version.json` |
+| `--conferir` | **não escreve nada** — só diz se o publicado bate com o CHANGELOG, e mostra a diferença |
+| `--saida <arquivo>` | escreve em outro lugar (os testes usam, pra não encostar no repositório) |
+
+⚠️ O campo **`acao`** (o aviso "precisa da sua mão" na tela de atualização) é derivado das `areas` da
+entrega. Escrever o `web-version.json` à mão faz esse campo sumir — foi o que aconteceu entre a
+v2.49.0 e a v2.79.2.
+
+## 🔎 `achar-navegador.js`
+
+Acha o Chromium instalado na máquina pros dois testes que abrem página de verdade
+(`teste-grafico-preco` e `teste-zap-automatico`). Tolera `chrome-linux` e `chrome-linux64`, e aceita
+o caminho forçado pela variável `PLAYWRIGHT_CHROME`.

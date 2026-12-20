@@ -1227,6 +1227,46 @@ atalCatalogo no CardapioScreen (ligado 1–25/12), caixinha acima de 'Gerar Cat�
 
 - `montarDadosRelatorioClientes(clients, purchases)` + `gerarPdfRelatorioGeralClientes(dados, layout)` + `baixarRelatorioGeralClientes(showMessage, layout)` (busca purchases+clients com soMeus). Status: ativo ≤30d, esfriando ≤60, parado ≤120, sumido >120; ATRASADO = diasSem > 1,5× ritmo e ≥7 dias além. Devolução desconta valor/kg mas não conta como pedido. Botões: Radar de Clientes (cabeçalho) e Produtos vendidos.
 
+## 🧪 Manutenção dos testes (2026-12-20)
+A suíte tinha 3 testes falhando e 2 que nunca rodavam. **Nenhum era bug do app** — eram os testes
+envelhecendo enquanto o código crescia. Agora são **22 rodando, 0 falhando, 0 pulado**.
+
+O que quebrou, e a lição de cada um:
+
+1. **Extrator parando na chave errada.** `gerarPdfMudancasPreco` ganhou `opts = {}` na assinatura, e
+   o extrator contava chaves a partir da PRIMEIRA `{` depois do nome — que virou a do valor padrão:
+   abre e fecha na mesma hora. Agora conta a partir do CORPO (`=> {`). Havia duas cópias do extrator
+   no mesmo arquivo; consertar uma deixava a outra quebrada.
+2. **Arrow sem chaves.** `ordenarBusca` é `(lista, q) => lista.filter(...)`. Casar chaves invadia a
+   função seguinte e a página do teste nascia pela metade. O extrator agora entende os dois formatos.
+3. **A função cresceu e ganhou vizinhos.** `carregarTabela` passou a chamar `mesclarTabela` e a
+   distribuição pra nuvem; a busca do gráfico passou a usar `filtrarProdutos` → `matchProduto` →
+   `chaveFonetica`, `ateUmErro`, `relevanciaBusca`, `estoqueKgOrdem` → `lerEstoque`, mais o
+   `_vendasGlobais`. Faltando qualquer um, o erro acontecia DENTRO do `try/catch` do próprio app e o
+   teste só via "não filtrou" / "setProducts nunca foi chamado" — **parecendo bug do app**.
+   ⚠️ Quando um teste de recorte falhar, desconfie primeiro de dependência nova, não do app.
+4. **`window.prumoLib`.** As bibliotecas pesadas passaram a descer sob demanda; a página do teste já
+   as carrega, então ela só precisa de um `prumoLib` que responde "pronto".
+5. **Navegador não encontrado.** A pasta do Chromium virou `chrome-linux64`, e a busca procurava
+   `chrome-linux`. Virou `ferramentas/achar-navegador.js`, usado pelos dois testes visuais, tolerando
+   os dois nomes e aceitando `PLAYWRIGHT_CHROME`.
+6. **A lista fechava entre uma busca e outra.** O teste encadeava `fill()` contando que o dropdown
+   continuasse aberto. Agora reabre o campo a cada termo, como a pessoa faz.
+
+⚠️ **Teste não pode escrever em arquivo versionado.** O `teste-aviso-atualizacao` chamava o gerador
+no modo normal, que grava o `web-version.json` — quem rodasse a suíte antes de commitar levava a
+mudança junto sem perceber. O gerador ganhou `--conferir` (só lê, e explica a diferença) e
+`--saida <arquivo>`; a comparação é pelo CONTEÚDO do JSON, não pelos espaços, porque o arquivo às
+vezes é gerado no Windows com outra identação.
+
+⚠️ **E o `acao` estava sumindo.** O `web-version.json` vinha sendo escrito à mão, sem o campo que o
+gerador deriva das `areas`. Resultado: desde a v2.49.0 a tela de atualização mostrava *o que mudou*
+mas nunca *o que você precisa fazer* — metade do recurso, calada. O `sincronizar.js` agora roda
+`--conferir` e acusa.
+
+⚠️ Comentário DENTRO do template da página de teste não pode ter crase: ela fecha o template e
+quebra o arquivo inteiro.
+
 ## 🐞 PENDENTE / em investigação
 - ⛔ **A EXTENSÃO lê errado o produto `29741` (ARROZ BCO T1, pallet):** dá R$ 510,00 quando o preço
   certo é **R$ 5.100,00** (confirmado pelo usuário e pelo PDF). O PDF lê certo. Suspeita: valores

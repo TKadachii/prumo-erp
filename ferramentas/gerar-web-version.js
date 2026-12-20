@@ -54,9 +54,37 @@ if (areas.includes('app') && !acao) {
 const saida = { version: build, versao: versao, data: m[2], itens: novidades };
 if (acao) saida.acao = acao;
 
-const destino = path.join(RAIZ, 'web-version.json');
+// --conferir: não escreve nada, só diz se o arquivo publicado bate com o que deveria ser.
+// Existe porque o teste precisava conferir e acabava SOBRESCREVENDO um arquivo versionado —
+// quem rodasse a suíte antes de commitar levava essa mudança junto sem perceber.
+// --saida <arquivo>: escreve em outro lugar (o teste usa, pra não encostar no repositório).
+const args = process.argv.slice(2);
+const conferir = args.includes('--conferir');
+const iSaida = args.indexOf('--saida');
+const destino = iSaida >= 0 && args[iSaida + 1] ? args[iSaida + 1] : path.join(RAIZ, 'web-version.json');
+
+// Compara pelo CONTEÚDO, não pelos espaços: o arquivo às vezes é gerado no Windows, com outra
+// identação, e isso não é diferença nenhuma pra quem lê o JSON.
+const mesmoConteudo = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+if (conferir) {
+    let atual = null;
+    try { atual = JSON.parse(fs.readFileSync(path.join(RAIZ, 'web-version.json'), 'utf8')); } catch (e) {}
+    if (!atual) { console.error('❌ não consegui ler o web-version.json publicado'); process.exit(1); }
+    const faltando = Object.keys(saida).filter(k => !mesmoConteudo(atual[k], saida[k]));
+    if (!faltando.length) { console.log(`✅ web-version.json em dia (build ${build} · v${versao})`); process.exit(0); }
+    console.error('❌ o web-version.json publicado NÃO bate com o CHANGELOG:');
+    faltando.forEach(k => {
+        console.error(`   ${k}:`);
+        console.error(`      publicado: ${JSON.stringify(atual[k])}`);
+        console.error(`      deveria   : ${JSON.stringify(saida[k])}`);
+    });
+    console.error('   Rode:  node ferramentas/gerar-web-version.js');
+    process.exit(1);
+}
+
 fs.writeFileSync(destino, JSON.stringify(saida, null, 2) + '\n', 'utf8');
 
-console.log(`✅ web-version.json gerado`);
+console.log(`✅ web-version.json gerado${destino.endsWith('web-version.json') && iSaida < 0 ? '' : ' em ' + destino}`);
 console.log(`   build ${build} · v${versao} · ${novidades.length} novidade(s)`);
 console.log(acao ? `   ⚠️ com ação: ${acao.slice(0, 60)}...` : '   sem ação necessária');

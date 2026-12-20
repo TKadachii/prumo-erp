@@ -15,14 +15,38 @@ catch (e) {
     process.exit(0);
 }
 const src = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+// ⚠️ Nem toda função do projeto tem chaves. `ordenarBusca` é `(lista, q) => lista.filter(...)`,
+// uma arrow de EXPRESSÃO: casar chaves a partir do `=>` fazia o recorte invadir a função seguinte,
+// e a página do teste nascia com código pela metade — o sintoma aparecia lá na frente, como se o
+// gráfico não desenhasse.
 const pegar = (nome) => {
     const i = src.indexOf('const ' + nome + ' = ');
     if (i < 0) throw new Error('não achei ' + nome + ' no index.html');
-    let prof = 0, f = -1;
-    for (let k = src.indexOf('{', src.indexOf('=>', i)); k < src.length; k++) {
-        if (src[k] === '{') prof++; else if (src[k] === '}') { prof--; if (!prof) { f = k + 1; break; } }
+    const seta = src.indexOf('=>', i);
+    let k = seta + 2;
+    while (k < src.length && /\s/.test(src[k])) k++;
+
+    if (src[k] === '{') {                       // corpo entre chaves
+        let prof = 0;
+        for (; k < src.length; k++) {
+            if (src[k] === '{') prof++;
+            else if (src[k] === '}') { prof--; if (!prof) return src.slice(i, k + 1) + ';'; }
+        }
+        throw new Error('não consegui fechar ' + nome);
     }
-    return src.slice(i, f) + ';';
+    // corpo de expressão: vai até o ';' que fecha a declaração, ignorando os que estão dentro de
+    // parênteses, colchetes, chaves de objeto ou de texto entre aspas
+    let par = 0, col = 0, chv = 0, aspas = null;
+    for (; k < src.length; k++) {
+        const c = src[k];
+        if (aspas) { if (c === '\\') k++; else if (c === aspas) aspas = null; continue; }
+        if (c === '"' || c === "'" || c === '`') { aspas = c; continue; }
+        if (c === '(') par++; else if (c === ')') par--;
+        else if (c === '[') col++; else if (c === ']') col--;
+        else if (c === '{') chv++; else if (c === '}') chv--;
+        else if (c === ';' && !par && !col && !chv) return src.slice(i, k + 1);
+    }
+    throw new Error('não achei o fim de ' + nome);
 };
 
 let falhas = 0;
@@ -82,10 +106,34 @@ fs.writeFileSync(path.join(dir, 'preview.html'), `<!doctype html><html><head><me
 <script src="/lib/react-dom.js"></script>
 <script src="/lib/chart.js"></script>
 <script src="/lib/babel.js"></script>
+<script>
+  /* ⚠️ No site de verdade as bibliotecas pesadas (Chart.js, jsPDF) só descem quando a tela que
+     precisa delas abre, e quem usa tem que esperar o window.prumoLib('chart'). Aqui elas já vêm
+     carregadas nas tags acima, então prumoLib só precisa dizer "pronto" — sem ele o componente
+     chama uma função que não existe, o render morre e o teste acusa o gráfico, não a página. */
+  window.prumoLib = function () { return Promise.resolve(); };
+</script>
 <style>body{font-family:system-ui;padding:20px}input{font:inherit;padding:8px;width:100%;box-sizing:border-box}summary{cursor:pointer}</style>
 </head><body><div id="raiz"></div>
 <script type="text/babel">
 const { useState, useEffect, useMemo, useRef } = React;
+/* _vendasGlobais e o ranking de "ja vendidos" que a busca usa pra ordenar (v2.75.4). No site ele
+   vem do localStorage; aqui vazio basta - o que este teste checa e o FILTRO, nao a ordenacao.
+   (sem crase neste comentario de proposito: ele vive DENTRO do template da pagina, e uma crase
+   solta aqui fecha o template e quebra o arquivo inteiro) */
+let _vendasGlobais = {};
+/* ⚠️ A busca do gráfico deixou de ser um filter local: na v2.75.5 passou a usar a busca unificada
+   do app (filtrarProdutos). Sem trazer essa família junto, o componente monta, mas estoura na hora
+   de digitar — e o teste acusava "não filtra por nome", como se a busca estivesse errada. */
+${pegar('normalizeForSearch')}
+${pegar('chaveFonetica')}
+${pegar('relevanciaBusca')}
+${pegar('lerEstoque')}
+${pegar('estoqueKgOrdem')}
+${pegar('ateUmErro')}
+${pegar('matchProduto')}
+${pegar('ordenarBusca')}
+${pegar('filtrarProdutos')}
 ${pegar('Grafico')}
 ${pegar('GraficoPrecoProduto')}
 const V0 = ${JSON.stringify(versions)}.map(v => ({ ...v, updatedAt: new Date(v.updatedAt) }));
@@ -112,9 +160,9 @@ const srv = http.createServer((q, r) => {
 
 (async () => {
     await new Promise(r => srv.listen(0, r));
-    const cand = (fs.existsSync('/opt/pw-browsers') ? fs.readdirSync('/opt/pw-browsers') : [])
-        .filter(d => d.startsWith('chromium-')).map(d => `/opt/pw-browsers/${d}/chrome-linux/chrome`).filter(f => fs.existsSync(f));
-    const nav = await chromium.launch(cand.length ? { executablePath: cand[0] } : {});
+    // busca compartilhada (ferramentas/achar-navegador.js) — a cópia que morava aqui procurava só
+    // em `chrome-linux/`, e a pasta virou `chrome-linux64` em dezembro/2026.
+    const nav = await chromium.launch(require('./achar-navegador.js').opcoesDoNavegador());
     const pg = await nav.newPage({ viewport: { width: 900, height: 1000 } });
     const erros = [];
     pg.on('pageerror', e => erros.push(e.message));
@@ -140,13 +188,17 @@ const srv = http.createServer((q, r) => {
 
     console.log('\n═══ 3. DÁ PRA ACHAR O PRODUTO? ═══');
     const campo = pg.locator('input[placeholder*="Buscar produto"]');
-    await campo.click(); await campo.fill('frango'); await pg.waitForTimeout(300);
+    // ⚠️ A lista fecha sozinha entre uma busca e outra (o onFocus limpa e reabre). Encadear fill()
+    // em cima de fill() dependia dela continuar aberta — e quando parou de continuar, o teste
+    // acusou a BUSCA, que estava certa. Cada busca reabre o campo, como a pessoa faz.
+    const buscar = async (termo) => { await campo.click(); await campo.fill(termo); await pg.waitForTimeout(300); };
+    await buscar('frango');
     ok(await pg.locator('button:has-text("PEITO DE FRANGO")').count() === 1, 'busca por nome filtra');
-    await campo.fill('1602'); await pg.waitForTimeout(300);
+    await buscar('1602');
     ok(await pg.locator('button:has-text("DIANTEIRO BOVINO")').count() === 1, 'busca por código também');
-    await campo.fill('xyzabc'); await pg.waitForTimeout(300);
+    await buscar('xyzabc');
     ok(await pg.locator('text=/Nenhum produto com esse termo/').count() === 1, 'avisa quando não acha nada');
-    await pg.keyboard.press('Escape'); await campo.fill('0202'); await pg.waitForTimeout(300);
+    await buscar('0202');
     await pg.locator('button:has-text("CARNE SECA")').click(); await pg.waitForTimeout(500);
 
     console.log('\n═══ 4. DÁ PRA CORRIGIR PREÇO ERRADO? ═══');

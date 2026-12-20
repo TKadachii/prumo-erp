@@ -13,13 +13,26 @@ global.window = { jspdf: { jsPDF } };
 const src = fs.readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
 // ⚠️ A função usa PDF_LAYOUTS (o cabeçalho/logo do PDF). Sem trazer essa constante junto, o
 // teste quebra com "PDF_LAYOUTS is not defined" — falha do extrator, não do app.
+// ⚠️ Começa a contar chaves a partir do CORPO (`=> {` ou `) {`), nunca da primeira `{` depois do
+// nome. A assinatura ganhou `opts = {}` em dezembro/2026 e a primeira `{` passou a ser a do valor
+// padrão: ela abre e fecha na mesma hora, o bloco terminava com meia linha e o teste quebrava com
+// "Unexpected end of input" — parecendo bug do app, quando o app estava certo.
 function extrairBloco(marcador) {
     const a = src.indexOf(marcador);
     if (a < 0) { console.log('❌ não achei ' + marcador); process.exit(1); }
+    // onde o corpo realmente começa
+    let inicioCorpo = src.indexOf('=> {', a);
+    const chaveSolta = src.indexOf('{', a);
+    if (inicioCorpo < 0 || (chaveSolta >= 0 && src.slice(a, chaveSolta).indexOf('(') < 0)) {
+        inicioCorpo = chaveSolta;          // é um objeto (ex.: const PDF_LAYOUTS = {), não uma função
+    } else {
+        inicioCorpo += 3;
+    }
     let p = 0, f = -1;
-    for (let k = src.indexOf('{', a); k < src.length; k++) {
+    for (let k = src.indexOf('{', inicioCorpo); k < src.length; k++) {
         if (src[k] === '{') p++; else if (src[k] === '}') { p--; if (!p) { f = k + 1; break; } }
     }
+    if (f < 0) { console.log('❌ não consegui fechar o bloco de ' + marcador); process.exit(1); }
     return src.slice(a, f);
 }
 eval(extrairBloco('const PDF_LAYOUTS = {').replace(/^const /, 'globalThis.'));
@@ -32,13 +45,9 @@ globalThis.lerLayoutPdf = () => 'prumo';
 eval(extrairBloco('const pdfPintarPagina = (').replace(/^const /, 'globalThis.'));
 eval(extrairBloco('const pdfRodape = (').replace(/^const /, 'globalThis.'));
 
-const i = src.indexOf('const gerarPdfMudancasPreco = (');
-let prof = 0, fim = -1;
-for (let k = src.indexOf('{', i); k < src.length; k++) {
-    if (src[k] === '{') prof++;
-    else if (src[k] === '}') { prof--; if (prof === 0) { fim = k + 1; break; } }
-}
-eval(src.slice(i, fim).replace(/^const /, 'globalThis.'));
+// usa o MESMO extrator dos ajudantes — havia uma segunda cópia aqui, com o bug da chave do
+// valor padrão, e consertar só a de cima deixava esta quebrada do mesmo jeito.
+eval(extrairBloco('const gerarPdfMudancasPreco = (').replace(/^const /, 'globalThis.'));
 
 let falhas = 0;
 const ok = (c, m) => { console.log(`${c ? '✅' : '❌'} ${m}`); if (!c) falhas++; };
@@ -54,7 +63,7 @@ const mudancas = [
     { code: '9999',  name: 'PICANHA MATURADA',                    oldPrice: 58.00, newPrice: 62.50 },
 ];
 
-console.log('Assinatura da função:', src.slice(i, i + 60).split('\n')[0]);
+console.log('Assinatura da função:', extrairBloco('const gerarPdfMudancasPreco = (').split('\n')[0]);
 ok(!/gerarPdfMudancasPreco = \(changes, user\)/.test(src), 'a função não recebe mais o `user`');
 
 const doc = gerarPdfMudancasPreco(mudancas, novos);
