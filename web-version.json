@@ -1,9 +1,9 @@
 {
-  "version": 316,
-  "versao": "2.81.0",
+  "version": 317,
+  "versao": "2.82.0",
   "data": "28/12/2026",
   "itens": [
-    "🎆 Tema de ANO NOVO no site: azul-noite com dourado, fogos e confete. Está em ⚙️ Configurações e o Automático já usa de 26/12 a 06/01 — depois some sozinho"
+    "🏷️ Desconto por GRUPO: em ⚙️ Configurações, cada grupo tem os botões 0%, 1%, 2% e 3% (3% é o normal). Ex.: grupo 80 em 2% — ofertas, Zap, pedidos, fila e artes já calculam com 2%"
   ],
   "acao": "Esta versão também muda o aplicativo do celular. Abra o app depois pra ele se atualizar."
 }
