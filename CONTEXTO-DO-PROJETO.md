@@ -1295,3 +1295,7 @@ Chegaram 336 produtos no lugar de ~756; quem não veio virou `ativo:false` e sum
 - **Extensão:** `extrairListaPrecos` arredondava o topo da célula de 4 em 4 px e descartava calada a linha em que código e nome caíam em faixas diferentes (causa provável; reproduzida em página simulada, não no SPAmov real). Agora `agruparLinhasPorCodigo` junta pelo código mais próximo.
 - **Site:** `carregarTabela` pergunta antes de gravar se faltarem mais de 25% de `vigentesNaTabela` (ativos + vistos em 7 dias). Continuando, o que faltou segue ativo com o último preço (`manter` no `mesclarTabela`).
 - **v2.79.4:** a tabela já gravada cortada se cura no aparelho (`curarTabelaCortada`, aplicada no `products` do App): sumiu mais de 25% dos vigentes = volta tudo com `recuperado` e o último preço. Criar ofertas não esconde mais item: fora da tabela e lista negra vão pro fim com o motivo (troca a regra de 30/11, a pedido do Bruno).
+
+## 🎆 v2.81.0 (28/12/2026): Tema Ano Novo do site
+- `anonovo` (classes dark + tema-anonovo), `window.periodoAnoNovo()` = 26/12 a 06/01. O automático usa sozinho, e quem deixou `natal` escolhido passa pra ele. Fogos + confete em `.anonovo-festa` (some no Modo Lite).
+- ⚠️ O PC do Bruno está com animação desligada no Windows (`prefers-reduced-motion`): o visual.css zera toda animação, então a decoração tem uma versão parada.

@@ -208,6 +208,30 @@
         html.tema-natal .prumo-sidebar, html.tema-natal .prumo-mobile-topbar, html.tema-natal .prumo-bottomnav { background: #06150ce8 !important; }
         html.tema-natal .prumo-topline { background: #06150cb8 !important; }
         html.tema-natal .prumo-page header, html.tema-natal .prumo-kpi { background: linear-gradient(145deg, #12301cdd, #081a0fdd) !important; }
+        /* ===== 🎆 TEMA ANO NOVO (azul-noite e dourado, fogos e confete) — v2.81.0. Só de 26/12 a 06/01 ===== */
+        .tema-anonovo .text-rose-800, .tema-anonovo .text-rose-700 { color: #fde68a !important; }
+        .tema-anonovo .text-rose-600 { color: #fbbf24 !important; }
+        .tema-anonovo .bg-rose-700 { background-color: #b45309 !important; }
+        .tema-anonovo .bg-rose-800 { background-color: #92400e !important; }
+        .tema-anonovo .bg-rose-50, .tema-anonovo .bg-rose-100, .tema-anonovo .bg-rose-50\/30 { background-color: rgba(180,120,20,.24) !important; }
+        .tema-anonovo .border, .tema-anonovo .border-slate-100, .tema-anonovo .border-slate-200 { border-color: rgba(250,204,21,.20) !important; }
+        html.tema-anonovo { --cosmic-bg: #050817; --cosmic-panel: #0b1028; --cosmic-panel-2: #111838; --cosmic-line: #facc1522; --cosmic-violet: #f5b301; --cosmic-glow: linear-gradient(135deg,#d97706 0%,#b45309 48%,#4338ca 100%); --accent: #b45309; --accent-hover: #92400e; --surface: #050817; --line: #facc1522; }
+        html.tema-anonovo body, html.tema-anonovo #root, html.tema-anonovo .prumo-main { background: transparent !important; }
+        html.tema-anonovo body { background: #050817 !important; }
+        html.tema-anonovo .bg-blue-600, html.tema-anonovo .bg-blue-500, html.tema-anonovo .bg-indigo-600 { background-color: #b45309 !important; }
+        html.tema-anonovo .prumo-shell { background: radial-gradient(circle at 78% -12%, #d9770655 0, transparent 38%), radial-gradient(circle at 8% 100%, #4338ca55 0, transparent 42%), var(--cosmic-bg) !important; }
+        html.tema-anonovo .prumo-sidebar, html.tema-anonovo .prumo-mobile-topbar, html.tema-anonovo .prumo-bottomnav { background: #070b1ee8 !important; }
+        html.tema-anonovo .prumo-topline { background: #070b1eb8 !important; }
+        html.tema-anonovo .prumo-page header, html.tema-anonovo .prumo-kpi { background: linear-gradient(145deg, #171f47dd, #0a0f27dd) !important; }
+        .anonovo-festa { position: fixed; inset: 0; pointer-events: none; z-index: 9998; overflow: hidden; }
+        .anonovo-festa i { position: absolute; top: -14px; display: block; animation: anonovoCair linear infinite; }
+        /* fogo de artifício: 12 faíscas em box-shadow; só escala e some, então não pesa no celular */
+        .anonovo-festa b { position: absolute; width: 3px; height: 3px; border-radius: 50%; color: #fde047; opacity: 0; animation: anonovoFogo 7s ease-out infinite;
+            box-shadow: 0 -34px, 17px -29px, 29px -17px, 34px 0, 29px 17px, 17px 29px, 0 34px, -17px 29px, -29px 17px, -34px 0, -29px -17px, -17px -29px, 0 -18px, 16px -9px, 16px 9px, 0 18px, -16px 9px, -16px -9px; }
+        @keyframes anonovoCair { from { transform: translate3d(0,-14px,0) rotate(0); } to { transform: translate3d(26px,106vh,0) rotate(540deg); } }
+        @keyframes anonovoFogo { 0% { transform: scale(.05); opacity: 0; } 3% { opacity: .85; } 14% { transform: scale(1.5); opacity: .6; } 22%, 100% { transform: scale(1.75) translateY(6px); opacity: 0; } }
+        /* Windows com "efeitos de animação" desligado: nada se mexe, então mostra os fogos abertos e o confete parado no topo */
+        @media (prefers-reduced-motion: reduce) { .anonovo-festa b { opacity: .55; transform: scale(1.25); } .anonovo-festa b:nth-of-type(1), .anonovo-festa b:nth-of-type(4) { display: none; } .anonovo-festa i { top: var(--y); transform: rotate(var(--g)); } }
     </style>
     <link rel="stylesheet" href="https://tkadachii.github.io/prumo-erp/visual.css?v=240">
 </head>
@@ -238,6 +262,20 @@
                     }
                 } else if (ov) { ov.remove(); }
             }
+            // 🎆 fogos + confete do tema Ano Novo (v2.81.0). Pouca coisa e nas bordas do topo, pra não atrapalhar a leitura
+            function festaAnoNovo(ligar) {
+                var ov = document.querySelector('.anonovo-festa');
+                if (ligar) {
+                    if (!ov && document.body) {
+                        ov = document.createElement('div'); ov.className = 'anonovo-festa';
+                        var cores = ['#facc15', '#fde68a', '#f8fafc', '#818cf8', '#f59e0b'];
+                        for (var i = 0; i < 18; i++) { var s = document.createElement('i'); s.style.left = (Math.random() * 100) + 'vw'; s.style.width = (3 + Math.random() * 3) + 'px'; s.style.height = (6 + Math.random() * 5) + 'px'; s.style.background = cores[i % 5]; s.style.opacity = (0.35 + Math.random() * 0.35).toFixed(2); s.style.animationDuration = (10 + Math.random() * 10) + 's'; s.style.animationDelay = (-Math.random() * 20) + 's'; s.style.setProperty('--y', (Math.random() * 9) + 'vh'); s.style.setProperty('--g', Math.round(Math.random() * 180) + 'deg'); ov.appendChild(s); }
+                        [[12, 14, '#fde047'], [88, 12, '#fb923c'], [70, 22, '#a5b4fc'], [32, 9, '#f8fafc']].forEach(function (f, k) { var b = document.createElement('b'); b.style.left = f[0] + 'vw'; b.style.top = f[1] + 'vh'; b.style.color = f[2]; b.style.animationDelay = (k * 1.7) + 's'; ov.appendChild(b); });
+                        document.body.appendChild(ov);
+                    }
+                } else if (ov) { ov.remove(); }
+            }
+            window.periodoAnoNovo = function () { var d = new Date(), m = d.getMonth(), n = d.getDate(); return (m === 11 && n >= 26) || (m === 0 && n <= 6); };
             window.periodoNatal = function () { var d = new Date(); return d.getMonth() === 11 && d.getDate() <= 25; };
             window.aplicarTema = function (escolha) {
                 try { if (escolha) localStorage.setItem('friganso_tema', escolha); } catch (e) {}
@@ -247,19 +285,24 @@
                     var d = new Date();
                     if (d.getMonth() === 5 && (d.getDate() === 21 || d.getDate() === 27)) efetivo = 'sakura';
                     else if (window.periodoNatal()) efetivo = 'natal'; // 🎄 1 a 25/12
+                    else if (window.periodoAnoNovo()) efetivo = 'anonovo'; // 🎆 26/12 a 06/01
                     else { var old = 'claro'; try { if (localStorage.getItem('friganso_theme') === 'dark') old = 'escuro'; } catch (e) {} efetivo = old; }
                 }
+                // quem deixou o Natal escolhido na mão passa pro Ano Novo quando o Natal acaba
+                if (efetivo === 'natal' && window.periodoAnoNovo()) efetivo = 'anonovo';
                 // 🎄 Natal só vale de 1 a 25/12: depois do Natal volta sozinho pro visual de sempre
-                if (efetivo === 'natal' && !window.periodoNatal()) { var ant = 'claro'; try { if (localStorage.getItem('friganso_theme') === 'dark') ant = 'escuro'; } catch (e) {} efetivo = ant; }
+                if ((efetivo === 'natal' && !window.periodoNatal()) || (efetivo === 'anonovo' && !window.periodoAnoNovo())) { var ant = 'claro'; try { if (localStorage.getItem('friganso_theme') === 'dark') ant = 'escuro'; } catch (e) {} efetivo = ant; }
                 var el = document.documentElement;
-                el.classList.remove('dark', 'tema-sakura', 'tema-oceano', 'tema-esmeralda', 'tema-natal');
+                el.classList.remove('dark', 'tema-sakura', 'tema-oceano', 'tema-esmeralda', 'tema-natal', 'tema-anonovo');
                 if (efetivo === 'escuro') el.classList.add('dark');
                 else if (efetivo === 'sakura') el.classList.add('dark', 'tema-sakura');
                 else if (efetivo === 'oceano') el.classList.add('dark', 'tema-oceano');
                 else if (efetivo === 'esmeralda') el.classList.add('dark', 'tema-esmeralda');
                 else if (efetivo === 'natal') el.classList.add('dark', 'tema-natal');
+                else if (efetivo === 'anonovo') el.classList.add('dark', 'tema-anonovo');
                 window.__temaEscolha = t; window.__temaEfetivo = efetivo;
                 petalas(efetivo === 'sakura' && !document.documentElement.classList.contains('prumo-lite'));
+                festaAnoNovo(efetivo === 'anonovo' && !document.documentElement.classList.contains('prumo-lite'));
                 neve(efetivo === 'natal' && !document.documentElement.classList.contains('prumo-lite'));
             };
             // logo vira sakura só no tema sakura
@@ -281,10 +324,13 @@
                     var petalasAtuais = document.querySelector('.sakura-petals');
                     if (petalasAtuais) petalasAtuais.remove();
                     var neveAtual = document.querySelector('.natal-neve'); if (neveAtual) neveAtual.remove();
+                    festaAnoNovo(false);
                 } else if (window.__temaEfetivo === 'sakura') {
                     petalas(true);
                 } else if (window.__temaEfetivo === 'natal') {
                     neve(true);
+                } else if (window.__temaEfetivo === 'anonovo') {
+                    festaAnoNovo(true);
                 }
                 if (salvar !== false) { try { localStorage.setItem('prumo_modo_lite', ativo ? '1' : '0'); } catch (e) {} }
                 window.__prumoModoLite = !!ativo;
@@ -535,7 +581,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 315;
+        const APP_BUILD_VERSION = 316;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -10289,6 +10335,9 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.81.0', data: '28/12/2026', areas: ['site','app'], itens: [
+                '🎆 Tema de ANO NOVO no site: azul-noite com dourado, fogos e confete. Está em ⚙️ Configurações e o Automático já usa de 26/12 a 06/01 — depois some sozinho'
+            ] },
             { versao: '2.80.0', data: '28/12/2026', areas: ['site','app'], itens: [
                 '🚫 Criar ofertas: botão "Lista negra" mostra todos os itens que não saem em ofertas e disparos, com o estoque de cada um, e dá pra tirar da lista ali mesmo'
             ] },
@@ -17868,6 +17917,7 @@
                                                 { id: 'oceano', nome: 'Oceano', emoji: '🌊', prev: 'linear-gradient(135deg,#0c4a8c,#040a14)' },
                                                 { id: 'esmeralda', nome: 'Esmeralda', emoji: '🌿', prev: 'linear-gradient(135deg,#0c784e,#04140d)' },
                                                 ...(window.periodoNatal && window.periodoNatal() ? [{ id: 'natal', nome: 'Natal', emoji: '🎄', prev: 'linear-gradient(135deg,#b91c1c,#14532d)' }] : []),
+                                                ...(window.periodoAnoNovo && window.periodoAnoNovo() ? [{ id: 'anonovo', nome: 'Ano Novo', emoji: '🎆', prev: 'linear-gradient(135deg,#d97706,#1e1b4b)' }] : []),
                                             ].map(tt => (
                                                 <button key={tt.id} onClick={() => { try { window.aplicarTema(tt.id); } catch (e) {} setTema(tt.id); }} className={`p-2.5 rounded-2xl border-2 transition-all flex flex-col items-center gap-2 ${tema === tt.id ? 'border-rose-500 bg-rose-50' : 'border-slate-200 hover:border-slate-300'}`}>
                                                     <div className="h-12 w-full rounded-lg border border-slate-200 flex items-center justify-center text-2xl" style={{ background: tt.prev }}>{tt.emoji}</div>
@@ -17876,7 +17926,7 @@
                                             ))}
                                         </div>
                                     </div>
-                                    <div className="bg-slate-50 rounded-xl p-3 text-xs text-slate-400 text-center"><b>Automático</b> = claro no dia a dia, 🎄 Natal de 1 a 25 de dezembro e 🌸 Sakura nos dias especiais (21 e 27 de junho). Depois do Natal o tema natalino some sozinho. 🦢</div>
+                                    <div className="bg-slate-50 rounded-xl p-3 text-xs text-slate-400 text-center"><b>Automático</b> = claro no dia a dia, 🎄 Natal de 1 a 25 de dezembro, 🎆 Ano Novo de 26 de dezembro a 6 de janeiro e 🌸 Sakura nos dias especiais (21 e 27 de junho). Passou a data, some sozinho. 🦢</div>
                                     <div className="border-t border-slate-200 pt-4">
                                         <div className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                                             <div className="min-w-0">
