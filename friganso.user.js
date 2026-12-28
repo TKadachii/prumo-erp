@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Prumo ERP - Lancar pedido
 // @namespace    friganso-erp
-// @version      2026.12.14.1052
+// @version      2026.12.28.1458
 // @description  Le e lanca pedidos no SPAmov direto pelo app Prumo (funciona no celular via Firefox + Tampermonkey).
 // @author       Prumo
 // @match        https://tkadachii.github.io/*
@@ -553,6 +553,30 @@
     function ehTelaListaPrecos() {
         return /listapreco/i.test(location.href) || /lista\s*de\s*pre[çc]os/i.test(document.title || "");
     }
+    // 📏 Junta as células de cada linha em volta da célula do CÓDIGO (28/12/2026).
+    // Antes arredondava o topo de cada célula de 4 em 4 px. Com zoom diferente de 100% a altura da linha
+    // fica quebrada, o código e o nome da MESMA linha caíam em faixas diferentes e a linha era descartada
+    // calada. Agora cada célula vai pro código mais perto na vertical, até 60% da altura de uma linha.
+    function agruparLinhasPorCodigo(todas) {
+        const ancoras = [];
+        todas.filter(function (c) { return /^\d{3,7}$/.test(c.t) && c.x < 100; })
+            .sort(function (a, b) { return a.y - b.y; })
+            .forEach(function (c) { if (!ancoras.length || c.y - ancoras[ancoras.length - 1] > 3) ancoras.push(c.y); });
+        const linhas = {};
+        if (!ancoras.length) return linhas;
+        const vaos = [];
+        for (let i = 1; i < ancoras.length; i++) vaos.push(ancoras[i] - ancoras[i - 1]);
+        vaos.sort(function (a, b) { return a - b; });
+        const limite = vaos.length ? vaos[Math.floor(vaos.length / 2)] * 0.6 : 14;
+        todas.forEach(function (c) {
+            let ini = 0, fim = ancoras.length - 1;
+            while (ini < fim) { const meio = (ini + fim) >> 1; if (ancoras[meio] < c.y) ini = meio + 1; else fim = meio; }
+            if (ini > 0 && c.y - ancoras[ini - 1] <= ancoras[ini] - c.y) ini--;
+            if (Math.abs(ancoras[ini] - c.y) > limite) return;
+            (linhas[ini] = linhas[ini] || []).push(c);
+        });
+        return linhas;
+    }
     function extrairListaPrecos() {
         // exige o ponto ("UN.") pra não confundir com a célula de dado "UN" que aparece
         // dentro da coluna "Unidade Preço" (mesmo texto, sem ponto, em várias linhas)
@@ -579,11 +603,9 @@
             if (!t || t.length > 90) return;
             const r = el.getBoundingClientRect();
             if (!r.width || !r.height) return;
-            todas.push({ x: r.left, y: Math.round(r.top / 4) * 4, t: t });
+            todas.push({ x: r.left, y: r.top + r.height / 2, t: t });
         });
-        // agrupa por linha (Y, com tolerância)
-        const porLinha = {};
-        todas.forEach(function (c) { if (!porLinha[c.y]) porLinha[c.y] = []; porLinha[c.y].push(c); });
+        const porLinha = agruparLinhasPorCodigo(todas);
 
         // limite direito do nome: termina antes da coluna "UN." (se detectada); 1180 é só um fallback
         // pra layouts antigos/sem essa coluna visível.

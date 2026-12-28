@@ -1,9 +1,10 @@
 {
-  "version": 312,
-  "versao": "2.79.2",
-  "data": "18/12/2026",
+  "version": 313,
+  "versao": "2.79.3",
+  "data": "28/12/2026",
   "itens": [
-    "🥩 Ofertas e Disparos: os grupos 16 (boi no osso) e 27 (bandas) agora entram mesmo sem estoque no sistema — dianteiro, traseiro e banda não somem mais da mensagem"
+    "🛑 Tabela que chega pela metade não apaga mais os outros produtos: o Prumo avisa quantos faltaram e pergunta antes de gravar",
+    "🧩 Extensão: a leitura da Lista de Preços não perde mais linhas quando o zoom do navegador está diferente de 100%"
   ],
-  "acao": "Esta versão também muda o aplicativo do celular. Abra o app depois pra ele se atualizar."
+  "acao": "Esta versão muda a EXTENSÃO. Depois de atualizar, baixe a extensão de novo pelo site, troque os arquivos na pasta e clique no 🔄 em chrome://extensions."
 }

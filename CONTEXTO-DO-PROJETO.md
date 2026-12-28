@@ -1289,3 +1289,8 @@ quebra o arquivo inteiro.
   sozinha. Pra retomar no mesmo PC: `claude --resume`.
 - Pra "cérebro" compartilhado: este arquivo (vai junto no `git pull`).
 - Export legível da conversa: `Downloads\Conversa-Prumo.html` (gerado por `friganso-mobile\exportar-conversa.js`).
+
+## 🛑 Tabela cortada derrubava as buscas (v2.79.3, 28/12/2026)
+Chegaram 336 produtos no lugar de ~756; quem não veio virou `ativo:false` e sumiu de busca, oferta e PDF em todas as contas.
+- **Extensão:** `extrairListaPrecos` arredondava o topo da célula de 4 em 4 px e descartava calada a linha em que código e nome caíam em faixas diferentes (causa provável; reproduzida em página simulada, não no SPAmov real). Agora `agruparLinhasPorCodigo` junta pelo código mais próximo.
+- **Site:** `carregarTabela` pergunta antes de gravar se faltarem mais de 25% de `vigentesNaTabela` (ativos + vistos em 7 dias). Continuando, o que faltou segue ativo com o último preço (`manter` no `mesclarTabela`).

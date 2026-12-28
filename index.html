@@ -535,7 +535,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 312;
+        const APP_BUILD_VERSION = 313;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -2405,7 +2405,17 @@
         // mesclarTabela: a MESMA mescla que o setProducts do App sempre fez (produto visto uma vez fica
         // salvo; quem não veio na tabela nova vira ativo:false). Virou função solta pra quem carrega
         // conseguir mandar pra nuvem exatamente o que ficou no aparelho dele.
-        const mesclarTabela = (prev, newProducts) => {
+        // 🧩 v2.79.3: `manter` = códigos que NÃO vieram mas continuam valendo, porque a leitura veio incompleta.
+        const DIAS_BASE_TABELA = 7;
+        const FALTA_TABELA_INCOMPLETA = 0.25;
+        // Quem está na tabela, ou esteve nos últimos dias. Não olhar só o `ativo`: depois de UMA leitura
+        // cortada ele já está errado, e a próxima leitura cortada passaria como normal.
+        const vigentesNaTabela = (lista) => {
+            const d = new Date(); d.setDate(d.getDate() - DIAS_BASE_TABELA);
+            const corte = diaStrGlobal(d);
+            return (lista || []).filter(p => p && !produtoFoiExcluido(p.code) && (p.ativo !== false || (p.ultimaVez && p.ultimaVez >= corte)));
+        };
+        const mesclarTabela = (prev, newProducts, manter) => {
             const hoje = diaStrGlobal(new Date());
             const novosMap = new Map((newProducts || []).filter(p => p && !produtoFoiExcluido(p.code)).map(p => [String(p.code), p]));
             const mesclados = [];
@@ -2417,7 +2427,7 @@
             // Mantém a última leitura (estoqueSpamov + o kgUn que saiu dela) até a próxima leitura de estoque.
             const estoqueDe = (code) => { const a = antes.get(code); return a && a.estoqueSpamov ? { estoqueSpamov: a.estoqueSpamov, kgUn: a.kgUn } : {}; };
             novosMap.forEach((p, code) => mesclados.push({ ...p, ...estoqueDe(code), code, ativo: true, ultimaVez: hoje, ...marcaNovo(code) }));
-            (prev || []).forEach(p => { const code = String(p.code); if (!produtoFoiExcluido(code) && !novosMap.has(code)) mesclados.push({ ...p, ativo: false }); });
+            (prev || []).forEach(p => { const code = String(p.code); if (!produtoFoiExcluido(code) && !novosMap.has(code)) mesclados.push({ ...p, ativo: !!(manter && manter.has(code)) }); });
             return mesclados;
         };
         // Grava a tabela na nuvem. `versao: false` pula o histórico (pdf_versions) — usado no estoque, que
@@ -4848,7 +4858,17 @@
                         return { code: String(b.code), name: b.name, originalPrice: Number(b.originalPrice) || 0, discountedPrice: unitFinalPrice, tipo: b.tipo || '', pesoItem: b.pesoItem || '', pcsItem: b.pcsItem || '', unidade: b.unidade || '', kgUn: b.kgUn || '', precoCartao: b.precoCartao != null ? Number(b.precoCartao) : null, precosPrazo: b.precosPrazo || null };
                     }).filter(p => p.code && p.originalPrice > 0);
                     if (!extractedProducts.length) { showMessage('Não veio nenhum produto válido.', 'error'); return; }
-                    const produtosAtivosAntes = (products || []).filter(p => p.ativo !== false);
+                    const produtosAtivosAntes = vigentesNaTabela(products);
+                    // 🛑 v2.79.3: em 28/12 chegaram 336 produtos no lugar de ~756 e o resto sumiu das buscas e das
+                    // ofertas de todo mundo. Faltando mais de 25%, pergunta antes de gravar e nunca derruba o que faltou.
+                    const codigosNovos = new Set(extractedProducts.map(p => p.code));
+                    const faltando = produtosAtivosAntes.filter(p => !codigosNovos.has(String(p.code)));
+                    let manter = null;
+                    if (produtosAtivosAntes.length >= 100 && faltando.length > produtosAtivosAntes.length * FALTA_TABELA_INCOMPLETA) {
+                        const seguir = window.confirm(`⚠️ TABELA INCOMPLETA\n\nVieram só ${extractedProducts.length} produtos. Faltaram ${faltando.length} que estavam na tabela nos últimos ${DIAS_BASE_TABELA} dias.\n\nO melhor é cancelar, deixar o zoom do SPAmov em 100% (Ctrl+0), esperar a lista carregar toda e ler de novo.\n\nOK = atualiza só os que vieram e mantém os outros com o último preço\nCancelar = não muda nada`);
+                        if (!seguir) { showMessage(`Tabela NÃO atualizada: vieram só ${extractedProducts.length} produtos. Leia a Lista de Preços de novo.`, 'error'); return; }
+                        manter = new Set(faltando.map(p => String(p.code)));
+                    }
                     const antigos = new Map(produtosAtivosAntes.map(p => [String(p.code), p]));
                     const changes = [], novos = [];
                     extractedProducts.forEach(np => {
@@ -4857,17 +4877,17 @@
                         const oldP = Number(op.originalPrice) || 0, newP = np.originalPrice;
                         if (Math.abs(oldP - newP) >= 0.01) changes.push({ code: np.code, name: np.name, oldPrice: oldP, newPrice: newP });
                     });
-                    const removidos = produtosAtivosAntes.filter(p => !extractedProducts.some(np => String(np.code) === String(p.code))).length;
+                    const removidos = manter ? 0 : faltando.length;
                     setPriceChanges(produtosAtivosAntes.length > 0 ? { changes, novos, removidos } : null);
                     // a lista que vai pra nuvem é EXATAMENTE a que fica neste aparelho (mesma mescla do setProducts)
-                    const mesclados = mesclarTabela(products, extractedProducts);
-                    setProducts(extractedProducts);
+                    const mesclados = mesclarTabela(products, extractedProducts, manter);
+                    setProducts(extractedProducts, manter);
                     // 🔒 marca como "já sincronizado agora" — senão a sincronização automática da nuvem
                     // (useEffect do onSnapshot, lá embaixo) enxerga a última tabela DISTRIBUÍDA como
                     // "mais nova" que essa leitura local e sobrescreve ela de volta pros dados antigos.
                     try { window.localStorage.setItem('friganso_tabela_sync_ms', String(Date.now())); } catch (e) {}
                     const de = origem === 'pdf' ? 'do PDF' : 'direto do SPAmov';
-                    const resumo = `${extractedProducts.length} produtos.` + (changes.length ? ` ${changes.length} mudança(s) de preço.` : '');
+                    const resumo = `${extractedProducts.length} produtos.` + (manter ? ` ${manter.size} que não vieram ficaram com o último preço.` : '') + (changes.length ? ` ${changes.length} mudança(s) de preço.` : '');
                     showMessage(`Tabela lida ${de}! ${resumo} Enviando pra todo mundo…`, 'success');
                     // 📲 v2.51.0: vai pra TODAS as contas na hora, sem botão e sem precisar ser admin
                     setEnviandoNuvem(true);
@@ -10215,6 +10235,10 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.79.3', data: '28/12/2026', areas: ['site','app','extensao'], itens: [
+                '🛑 Tabela que chega pela metade não apaga mais os outros produtos: o Prumo avisa quantos faltaram e pergunta antes de gravar',
+                '🧩 Extensão: a leitura da Lista de Preços não perde mais linhas quando o zoom do navegador está diferente de 100%'
+            ] },
             { versao: '2.79.2', data: '18/12/2026', areas: ['site','app'], itens: [
                     '🥩 Ofertas e Disparos: os grupos 16 (boi no osso) e 27 (bandas) agora entram mesmo sem estoque no sistema — dianteiro, traseiro e banda não somem mais da mensagem'
                 ] },
@@ -17432,9 +17456,9 @@
             // apareceu uma vez fica salvo pra sempre (nome/preço da última vez visto). Se ele não estiver
             // na tabela nova, fica marcado "ativo: false" (mostrado em vermelho na Tabela) — mas continua
             // achável no Resumo/Zap (ex.: cortes que chegam fresco todo dia e nem sempre saem na tabela do dia).
-            const setProducts = (newProducts) => {
+            const setProducts = (newProducts, manter) => {
                 setProductsState(prev => {
-                    const mesclados = mesclarTabela(prev, newProducts);
+                    const mesclados = mesclarTabela(prev, newProducts, manter);
                     try { window.localStorage.setItem('friganso_products', JSON.stringify(mesclados)); } catch (e) {}
                     return mesclados;
                 });
