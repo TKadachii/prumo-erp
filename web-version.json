@@ -1,10 +1,10 @@
 {
-  "version": 313,
-  "versao": "2.79.3",
+  "version": 314,
+  "versao": "2.79.4",
   "data": "28/12/2026",
   "itens": [
-    "🛑 Tabela que chega pela metade não apaga mais os outros produtos: o Prumo avisa quantos faltaram e pergunta antes de gravar",
-    "🧩 Extensão: a leitura da Lista de Preços não perde mais linhas quando o zoom do navegador está diferente de 100%"
+    "🩹 Tabela que já chegou cortada se conserta sozinha: os produtos que sumiram voltam pra todas as buscas com o último preço e o aviso de que dia ele é",
+    "🔎 Criar ofertas: a busca não esconde mais item nenhum — fora da tabela e lista negra aparecem no fim, com o motivo escrito"
   ],
-  "acao": "Esta versão muda a EXTENSÃO. Depois de atualizar, baixe a extensão de novo pelo site, troque os arquivos na pasta e clique no 🔄 em chrome://extensions."
+  "acao": "Se ainda não trocou a extensão, baixe de novo pelo site, troque os arquivos na pasta e clique no 🔄 em chrome://extensions."
 }
