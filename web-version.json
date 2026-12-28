@@ -1,10 +1,9 @@
 {
-  "version": 314,
-  "versao": "2.79.4",
+  "version": 315,
+  "versao": "2.80.0",
   "data": "28/12/2026",
   "itens": [
-    "🩹 Tabela que já chegou cortada se conserta sozinha: os produtos que sumiram voltam pra todas as buscas com o último preço e o aviso de que dia ele é",
-    "🔎 Criar ofertas: a busca não esconde mais item nenhum — fora da tabela e lista negra aparecem no fim, com o motivo escrito"
+    "🚫 Criar ofertas: botão \"Lista negra\" mostra todos os itens que não saem em ofertas e disparos, com o estoque de cada um, e dá pra tirar da lista ali mesmo"
   ],
-  "acao": "Se ainda não trocou a extensão, baixe de novo pelo site, troque os arquivos na pasta e clique no 🔄 em chrome://extensions."
+  "acao": "Esta versão também muda o aplicativo do celular. Abra o app depois pra ele se atualizar."
 }

@@ -535,7 +535,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 314;
+        const APP_BUILD_VERSION = 315;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -6675,7 +6675,45 @@
                 .slice(0, max || OFERTA_MAX_ITENS);
         };
 
-        const OrcamentosScreen = ({ products, showMessage, activeRoute, listaNegra }) => {
+        // 🚫 Tudo que está na lista negra, num lugar só (v2.80.0). Inclui código que nem existe mais na tabela —
+        // senão ele fica preso na lista sem ninguém conseguir ver.
+        const ModalListaNegra = ({ products, listaNegra, onTirar, onFechar }) => {
+            const [busca, setBusca] = useState('');
+            const itens = useMemo(() => {
+                const porCod = new Map((products || []).map(p => [String(p.code), p]));
+                return Array.from(new Set((listaNegra || []).map(String))).map(c => porCod.get(c) || { code: c, name: 'Produto ' + c + ' (não existe mais na tabela)', ativo: false, semCadastro: true })
+                    .sort((a, b) => Number(produtoForaTabelaHoje(a)) - Number(produtoForaTabelaHoje(b)) || disponivelParaOferta(b) - disponivelParaOferta(a) || String(a.name).localeCompare(String(b.name), 'pt-BR'));
+            }, [products, listaNegra]);
+            const visiveis = busca.trim() ? filtrarProdutos(itens, busca) : itens;
+            const comEstoque = itens.filter(p => !produtoForaTabelaHoje(p) && disponivelParaOferta(p) > 0).length;
+            return (
+                <div className="fixed inset-0 z-[999] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3" onClick={onFechar}>
+                    <div className="bg-[#0b0d17] text-slate-100 border border-rose-400/20 rounded-3xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className="p-5 border-b border-slate-800 flex items-start justify-between gap-3">
+                            <div><h3 className="text-lg font-black text-white">🚫 Lista negra · {itens.length} {itens.length === 1 ? 'item' : 'itens'}</h3>
+                                <p className="text-xs text-slate-400 mt-1">Estes itens não saem em ofertas nem disparos, pra equipe toda.{comEstoque > 0 && <b className="text-amber-300"> {comEstoque} {comEstoque === 1 ? 'tem' : 'têm'} estoque agora.</b>}</p></div>
+                            <button type="button" onClick={onFechar} title="Fechar" className="h-9 w-9 flex-shrink-0 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center"><div className="h-4 w-4"><IconX/></div></button>
+                        </div>
+                        {itens.length > 0 && <div className="p-4 border-b border-slate-800"><input type="text" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Procurar na lista negra (código ou nome)..." className="w-full px-4 py-3 rounded-xl border border-slate-800 outline-none focus:border-violet-500 text-sm font-bold bg-[#070912] text-slate-100 placeholder:text-slate-600"/></div>}
+                        <div className="overflow-y-auto p-3 space-y-2">
+                            {visiveis.map(p => (
+                                <div key={p.code} data-ln={p.code} className="flex items-center gap-3 p-3 rounded-xl border border-slate-800 bg-[#111420]">
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex flex-wrap items-center gap-1.5 mb-1"><span className="text-[10px] font-bold text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full border border-slate-700">Cód: {p.code}</span>{!p.semCadastro && <EstoqueBadge produto={p} />}{!p.semCadastro && produtoForaTabelaHoje(p) && <ProdutoForaTabelaBadge compacto />}</div>
+                                        <p className="font-bold text-slate-200 text-sm leading-tight">{p.name}</p>
+                                    </div>
+                                    <button type="button" onClick={() => onTirar(p)} className="flex-shrink-0 text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/20 text-emerald-300 px-3 py-2 rounded-lg">↩️ Tirar da lista</button>
+                                </div>
+                            ))}
+                            {visiveis.length === 0 && <div className="p-8 text-center text-sm text-slate-400">{itens.length ? 'Nada com esse nome na lista negra.' : 'A lista negra está vazia. Todos os itens podem sair nas ofertas.'}</div>}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const OrcamentosScreen = ({ products, showMessage, activeRoute, listaNegra, toggleListaNegra }) => {
+            const [verListaNegra, setVerListaNegra] = useState(false);
             const lnSet = new Set((listaNegra || []).map(String));
             const [search, setSearch] = useState('');
             const [selectedCodes, setSelectedCodes] = useState(new Set());
@@ -6848,6 +6886,8 @@
 
             return (
                 <div className="animate-in fade-in space-y-6">
+                    {verListaNegra && <ModalListaNegra products={products} listaNegra={listaNegra} onFechar={() => setVerListaNegra(false)}
+                        onTirar={p => { if (!lnSet.has(String(p.code))) return; toggleListaNegra(p.code); }} />}
                     {avisoPrecosOferta && <ModalConfirmarPrecos
                         itens={avisoPrecosOferta}
                         titulo="Oferta com item fora da tabela"
@@ -6888,7 +6928,7 @@
                     <header className="bg-[#0b0d17] rounded-3xl shadow-sm border border-slate-800 p-5 sm:p-6 space-y-5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div><h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2"><div className="h-6 w-6 text-violet-400"><IconTag /></div> Criar ofertas</h1><p className="text-sm text-slate-400 mt-1">Escolha manualmente ou comece por um tipo de comércio.</p></div>
-                            <SeletorEstiloZap estilo={estiloZap} setEstilo={setEstiloZap} />
+                            <div className="flex flex-wrap items-center gap-3"><button type="button" onClick={() => setVerListaNegra(true)} title="Ver todos os itens que não saem em ofertas e disparos" className="text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/20 text-rose-300 px-3 py-2 rounded-lg">🚫 Lista negra ({lnSet.size})</button><SeletorEstiloZap estilo={estiloZap} setEstilo={setEstiloZap} /></div>
                         </div>
 
                         <div>
@@ -10249,6 +10289,9 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.80.0', data: '28/12/2026', areas: ['site','app'], itens: [
+                '🚫 Criar ofertas: botão "Lista negra" mostra todos os itens que não saem em ofertas e disparos, com o estoque de cada um, e dá pra tirar da lista ali mesmo'
+            ] },
             { versao: '2.79.4', data: '28/12/2026', areas: ['site','app'], itens: [
                 '🩹 Tabela que já chegou cortada se conserta sozinha: os produtos que sumiram voltam pra todas as buscas com o último preço e o aviso de que dia ele é',
                 '🔎 Criar ofertas: a busca não esconde mais item nenhum — fora da tabela e lista negra aparecem no fim, com o motivo escrito'
@@ -17750,7 +17793,7 @@
                     case 'historico': return <HistoricoScreen user={user} showMessage={showMessage} />;
                     case 'vendidos': return <VendidosScreen showMessage={showMessage} />;
                     case 'importarVendas': return isCapacitor ? <SoNoPcAviso titulo="Importar vendas" motivo="A importação lê os pedidos direto do SPAmov pela extensão do Chrome, que só existe no computador." /> : <RelatorioVendasScreen user={user} clients={clients} showMessage={showMessage} />;
-                    case 'orcamentos': return <OrcamentosScreen products={products} showMessage={showMessage} activeRoute={activeRoute} listaNegra={listaNegra} />;
+                    case 'orcamentos': return <OrcamentosScreen products={products} showMessage={showMessage} activeRoute={activeRoute} listaNegra={listaNegra} toggleListaNegra={toggleListaNegra} />;
                     case 'disparos': return <DisparosScreen clients={clients} products={products} user={user} showMessage={showMessage} setActiveRoute={setActiveRoute} listaNegra={listaNegra} />;
                     case 'pedido': return <FazerPedidoScreen products={products} clients={clients} user={user} showMessage={showMessage} catalogoContatos={catalogoContatos} produtoFotos={produtoFotos} />;
                     case 'navegador': return isElectron ? null : <NavegadorScreen />;

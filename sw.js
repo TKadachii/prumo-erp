@@ -1,4 +1,4 @@
-const CACHE = 'prumo-v314';
+const CACHE = 'prumo-v315';
 const BASE = '/prumo-erp';
 const ASSETS = [
     BASE + '/',
