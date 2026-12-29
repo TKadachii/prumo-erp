@@ -581,7 +581,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 317;
+        const APP_BUILD_VERSION = 318;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -1473,6 +1473,11 @@
             // 🏷️ v2.82.0: quanto o grupo pode dar. 3 = normal (desmarca); 0, 1 e 2 = marcado com esse limite
             const pctDe = (g) => gruposSel.has(g) ? pctGrupoRegra(bloqueio, g) : 3;
             const escolherPct = (g, n) => { const gs = new Set(gruposSel); n === 3 ? gs.delete(g) : gs.add(g); gravar(gs, itensSel, { ...(bloqueio.descontos || {}), [g]: n }); };
+            // 🗂️ v2.83.0: categoria "Tudo" — marca/desmarca e escolhe o % de todos os grupos juntos (16/27/90 são fixos)
+            const livresTudo = todosGrupos.filter(g => !fixo(g));
+            const marcTudo = livresTudo.filter(g => gruposSel.has(g)).length, todosTudo = livresTudo.length > 0 && marcTudo === livresTudo.length;
+            const escolherPctTudo = (n) => { if (n === 3) { salvar({ grupos: [], itens: [], descontos: {} }); return; } const d = {}; livresTudo.forEach(g => { d[g] = n; }); gravar(new Set(livresTudo), new Set(), d); };
+            const togTudo = () => todosTudo ? escolherPctTudo(3) : gravar(new Set(livresTudo), new Set());
             const togGrupo = (g) => { const gs = new Set(gruposSel); gs.has(g) ? gs.delete(g) : gs.add(g); gravar(gs, itensSel); };
             const togItem = (c) => { const its = new Set(itensSel); its.has(c) ? its.delete(c) : its.add(c); gravar(gruposSel, its); };
             const togCategoria = (cat, marcar) => { const gs = new Set(gruposSel); todosGrupos.filter(g => catDe(g) === cat && !fixo(g)).forEach(g => marcar ? gs.add(g) : gs.delete(g)); gravar(gs, itensSel); };
@@ -1493,6 +1498,20 @@
                     </div>
                     <input type="text" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar item pelo nome ou código..." className="w-full rounded-xl px-3 py-2 text-sm" style={CAMPO_ESCURO} />
                     <div className="space-y-2 overflow-y-auto pr-1" style={{ maxHeight: 460 }}>
+                        {!termo && <div className="rounded-xl" style={{ background: '#8b7cff14', border: '1px solid #8b7cff66' }}>
+                            <div className="flex items-center gap-3 px-3 py-2">
+                                <Caixa marcado={todosTudo} meio={!todosTudo && (marcTudo > 0 || itensSel.size > 0)} onClick={togTudo} titulo="Marcar tudo" />
+                                <span className="text-sm font-black" style={{ color: '#f4f4f6' }}>Tudo</span>
+                                <span className="text-[11px] ml-auto" style={{ color: '#9a9aa6' }}>{todosTudo ? 'todos os grupos marcados' : 'marcar todos os grupos'}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 pb-2.5 px-3 ml-8" role="group" aria-label="Desconto de tudo">
+                                <span className="text-[11px] mr-1" style={{ color: '#9a9aa6' }}>Desconto</span>
+                                {[0, 1, 2, 3].map(n => { const on = livresTudo.every(g => pctDe(g) === n) && !itensSel.size; return (
+                                    <button key={n} type="button" aria-pressed={on} aria-label={n + '% em tudo'} onClick={() => escolherPctTudo(n)} className="rounded-lg text-xs font-bold"
+                                        style={{ minWidth: 40, height: 34, background: on ? (n === 3 ? '#ffffff1c' : '#8b7cff') : 'transparent', border: '1px solid ' + (on && n !== 3 ? '#8b7cff' : '#ffffff33'), color: on && n !== 3 ? '#0b0b10' : '#ededf2' }}>{n}%</button>
+                                ); })}
+                            </div>
+                        </div>}
                         {CATEGORIAS_GRUPO.map(cat => {
                             const gs = todosGrupos.filter(g => catDe(g) === cat && (GRUPOS_INFO[g] || (porGrupo[g] || []).length));
                             const visiveis = termo ? gs.filter(g => nomeGrupo(g).toLowerCase().includes(termo) || g.startsWith(termo) || (porGrupo[g] || []).some(p => String(p.name || '').toLowerCase().includes(termo) || String(p.code).startsWith(termo))) : gs;
@@ -10359,6 +10378,9 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.83.0', data: '29/12/2026', areas: ['site','app'], itens: [
+                '🗂️ Desconto por grupo: nova categoria “Tudo” no topo da lista, em ⚙️ Configurações. Marca todos os grupos juntos e escolhe 0%, 1%, 2% ou 3% de uma vez só',
+            ] },
             { versao: '2.82.0', data: '28/12/2026', areas: ['site','app'], itens: [
                 '🏷️ Desconto por GRUPO: em ⚙️ Configurações, cada grupo tem os botões 0%, 1%, 2% e 3% (3% é o normal). Ex.: grupo 80 em 2% — ofertas, Zap, pedidos, fila e artes já calculam com 2%'
             ] },

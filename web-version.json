@@ -1,9 +1,9 @@
 {
-  "version": 317,
-  "versao": "2.82.0",
-  "data": "28/12/2026",
+  "version": 318,
+  "versao": "2.83.0",
+  "data": "29/12/2026",
   "itens": [
-    "🏷️ Desconto por GRUPO: em ⚙️ Configurações, cada grupo tem os botões 0%, 1%, 2% e 3% (3% é o normal). Ex.: grupo 80 em 2% — ofertas, Zap, pedidos, fila e artes já calculam com 2%"
+    "🗂️ Desconto por grupo: nova categoria “Tudo” no topo da lista, em ⚙️ Configurações. Marca todos os grupos juntos e escolhe 0%, 1%, 2% ou 3% de uma vez só"
   ],
   "acao": "Esta versão também muda o aplicativo do celular. Abra o app depois pra ele se atualizar."
 }

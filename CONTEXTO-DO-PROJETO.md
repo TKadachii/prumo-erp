@@ -1300,6 +1300,9 @@ Chegaram 336 produtos no lugar de ~756; quem não veio virou `ativo:false` e sum
 - `anonovo` (classes dark + tema-anonovo), `window.periodoAnoNovo()` = 26/12 a 06/01. O automático usa sozinho, e quem deixou `natal` escolhido passa pra ele. Fogos + confete em `.anonovo-festa` (some no Modo Lite).
 - ⚠️ O PC do Bruno está com animação desligada no Windows (`prefers-reduced-motion`): o visual.css zera toda animação, então a decoração tem uma versão parada.
 
+## 🗂️ v2.83.0 (29/12/2026): categoria "Tudo" no Desconto por grupo
+- No `SeletorSemDesconto`, `escolherPctTudo(n)` põe o mesmo % em todos os grupos (menos 16/27/90, fixos) e tira os itens avulsos; 3% desmarca tudo.
+
 ## 🏷️ v2.82.0 (28/12/2026): Desconto por grupo (0/1/2/3%)
 - `system_data/bloqueio_desconto.descontos = { "80": 2 }`: limite do grupo que está em `grupos`. Sem número = 0%. Grupo fora de `grupos` = 3% normal. Só vale com `ativo` ligado e dentro de `ate`.
 - `checkDiscountRules` devolve `pct` (use ele nos textos, nunca "3%" fixo). Com 1 ou 2% o "de" riscado é o à vista REAL; com 0% continua sendo à vista / 0,97.
