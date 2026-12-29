@@ -581,7 +581,7 @@
         const isCapacitor = (typeof window !== 'undefined') && !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
         // 🔄 Versão desta página, pra comparar com web-version.json e saber se tem atualização pendente
         // (site/PWA/PC). PRECISA bater com o número em web-version.json — bump os dois juntos SEMPRE.
-        const APP_BUILD_VERSION = 318;
+        const APP_BUILD_VERSION = 319;
         // 📋 Chaves da Fila de Pedidos. Ficam aqui no topo porque são usadas por DUAS telas distantes:
         // a FilaScreen (que monta a lista) e a ResumoScreen (que marca o pedido como conferido ao copiar).
         const FILA_ATIVA = 'friganso_fila_ativa';   // [{ pedido, feito, texto }] — a fila em andamento
@@ -937,6 +937,20 @@
         const GRUPOS_SEMPRE_SEM_DESCONTO = ['16', '27', '90']; // já são sem desconto fixo em checkDiscountRules
         const grupoDoCodigo = (code) => String(code || '').trim().slice(0, 2);
         const nomeGrupo = (g) => (GRUPOS_INFO[g] ? GRUPOS_INFO[g][0] : 'Grupo ' + g);
+        // v2.83.1: resume uma lista de grupos pra texto curto (com a categoria "Tudo" são uns 30 grupos)
+        const ehTodosGrupos = (gs) => Object.keys(GRUPOS_INFO).every(g => GRUPOS_SEMPRE_SEM_DESCONTO.includes(g) || gs.includes(g));
+        const resumoGrupos = (gs) => {
+            if (ehTodosGrupos(gs)) return 'todos os grupos';
+            if (gs.length > 4) return gs.length + ' grupos';
+            const n = gs.map(nomeGrupo); return n.length < 2 ? (n[0] || '') : n.slice(0, -1).join(', ') + ' e ' + n[n.length - 1];
+        };
+        const resumoRegrasHoje = () => {
+            const m = gruposDescontoMenorHoje(), z = gruposSemDescontoHoje(), av = itensSemDescontoHoje().length, r = [];
+            [2, 1].forEach(pct => { const gs = m.filter(x => x.pct === pct).map(x => x.g); if (gs.length) r.push({ pct, gs, texto: resumoGrupos(gs) }); });
+            if (z.length) r.push({ pct: 0, gs: z, texto: resumoGrupos(z) });
+            if (av) r.push({ pct: 0, gs: [], texto: av + (av === 1 ? ' item avulso' : ' itens avulsos') });
+            return r;
+        };
         const checkDiscountRules = (code, name, originalPrice) => {
             const codeStr = (code || '').toString().trim(), nameStr = (name || '').toLowerCase().trim(), origPrice = parseFloat(originalPrice) || 0;
             // 🎯 Valor Máximo de Venda (Tabela): quando definido pro produto, o preço final é FIXO nesse
@@ -1422,25 +1436,22 @@
             const temZero = grupos.length + avulsos.length > 0;
             const fechar = () => { try { localStorage.setItem(chave, '1'); } catch (e) {} setVisto(true); };
             const ate = bloqueio && bloqueio.ate ? bloqueio.ate.split('-').reverse().join('/') : '';
-            // v2.78.0: nomes dos grupos em vez de só o número, e conta os itens avulsos
-            const partes = grupos.map(g => nomeGrupo(g).toLowerCase()); if (avulsos.length) partes.push(avulsos.length + (avulsos.length === 1 ? ' item avulso' : ' itens avulsos'));
-            const lista = !temZero ? '' : 'de ' + (partes.length === 1 ? partes[0] : partes.slice(0, -1).join(', ') + ' e ' + partes[partes.length - 1]);
+            const regras = resumoRegrasHoje(), maiuscula = t => t.charAt(0).toUpperCase() + t.slice(1);
             return (
                 <div className="fixed inset-0 flex items-center justify-center p-4 z-[96] animate-in fade-in" style={{ background: '#05050acc', backdropFilter: 'blur(6px)' }}>
-                    <div className="w-full max-w-sm rounded-3xl overflow-hidden text-center animate-in zoom-in-95" style={{ background: '#12121a', border: '1px solid #8b7cff44', boxShadow: '0 20px 60px #6d5dfb33' }}>
-                        <div className="p-6" style={{ background: 'linear-gradient(135deg,#a78bfa33,#6d5dfb22 52%,#22d3ee22)', borderBottom: '1px solid #8b7cff33' }}>
+                    <div className="w-full max-w-sm rounded-3xl overflow-hidden text-center animate-in zoom-in-95 flex flex-col" style={{ background: '#12121a', border: '1px solid #8b7cff44', boxShadow: '0 20px 60px #6d5dfb33', maxHeight: '90%' }}>
+                        <div className="p-6 shrink-0" style={{ background: 'linear-gradient(135deg,#a78bfa33,#6d5dfb22 52%,#22d3ee22)', borderBottom: '1px solid #8b7cff33' }}>
                             <div className="text-4xl mb-2">{temZero ? '🚫' : '🏷️'}</div>
                             <h2 className="text-xl font-black" style={{ color: '#f5f5f7' }}>{temZero ? (menores.length ? 'Desconto mudou' : 'Itens sem desconto') : 'Desconto diferente'}</h2>
                         </div>
-                        <div className="p-6 space-y-4">
-                            {menores.map(x => <p key={x.g} className="text-sm leading-relaxed" style={{ color: '#c9c9d1' }}>
-                                Grupo {x.g} ({nomeGrupo(x.g)}): pode dar até <b style={{ color: '#f5f5f7' }}>{x.pct}% de desconto</b>{ate ? <> até {ate}</> : ''}. O sistema já calcula com {x.pct}%.
-                            </p>)}
-                            {temZero && <p className="text-sm leading-relaxed" style={{ color: '#c9c9d1' }}>
-                                Todos os itens {lista} estão <b style={{ color: '#f5f5f7' }}>sem desconto</b>{ate ? <> até <b style={{ color: '#f5f5f7' }}>{ate}</b></> : ' até segunda ordem'}. Venda pelo preço à vista da tabela — o sistema já trava o desconto desses itens no Resumo, na Fila, no Zap e nas Campanhas (pro cliente aparece o "de" riscado 3% acima).
-                            </p>}
-                            <button type="button" onClick={fechar} className="prumo-btn prumo-btn-primario w-full" style={{ height: 44, fontSize: 14 }}>Entendi</button>
+                        <div className="p-6 space-y-4 overflow-y-auto min-h-0">
+                            {regras.map((r, i) => <div key={i}>
+                                <p className="text-base leading-relaxed" style={{ color: '#c9c9d1' }}>{maiuscula(r.texto)}: {r.pct ? 'até ' : ''}<b style={{ color: '#f5f5f7' }}>{r.pct ? r.pct + '% de desconto' : 'sem desconto'}</b></p>
+                                {r.gs.length > 4 && !ehTodosGrupos(r.gs) && <details className="mt-1"><summary className="text-xs cursor-pointer" style={{ color: '#a99dff' }}>Ver quais</summary><p className="text-xs mt-1 leading-relaxed" style={{ color: '#9a9aa6' }}>{r.gs.map(nomeGrupo).join(', ')}</p></details>}
+                            </div>)}
+                            <p className="text-xs leading-relaxed" style={{ color: '#9a9aa6' }}>{ate ? 'Vale até ' + ate : 'Vale até segunda ordem'}. O sistema já calcula certo no Resumo, na Fila, no Zap e nas Campanhas.{temZero ? ' Sem desconto = preço à vista da tabela (pro cliente aparece o "de" riscado 3% acima).' : ''} Os grupos {GRUPOS_SEMPRE_SEM_DESCONTO.join(', ')} continuam sem desconto.</p>
                         </div>
+                        <div className="p-4 shrink-0" style={{ borderTop: '1px solid #8b7cff22' }}><button type="button" onClick={fechar} className="prumo-btn prumo-btn-primario w-full" style={{ height: 44, fontSize: 14 }}>Entendi</button></div>
                     </div>
                 </div>
             );
@@ -10378,6 +10389,9 @@
         // (reseta Y). Y também sobe se Z chegasse a 100 (reseta Z). Mais recente primeiro.
         // Toda entrega nova (site/extensão/app/PC) ganha uma entrada aqui.
         const CHANGELOG = [
+            { versao: '2.83.1', data: '29/12/2026', areas: ['site','app'], itens: [
+                '🏷️ O aviso de desconto agora é um resumo curto (ex.: “Todos os grupos: até 2% de desconto”) e o botão Entendi sempre aparece na tela',
+            ] },
             { versao: '2.83.0', data: '29/12/2026', areas: ['site','app'], itens: [
                 '🗂️ Desconto por grupo: nova categoria “Tudo” no topo da lista, em ⚙️ Configurações. Marca todos os grupos juntos e escolhe 0%, 1%, 2% ou 3% de uma vez só',
             ] },
@@ -18025,7 +18039,7 @@
                                                     <input type="date" value={bloqueioDesconto.ate || ''} onChange={e => salvarBloqueioDesconto({ ate: e.target.value })}
                                                         className="mt-1 w-full rounded-xl px-3 py-2 text-sm" style={CAMPO_ESCURO} />
                                                 </label>
-                                                <p className="text-[11px]" style={{ color: '#9a9aa6' }}>{(gruposMarcadosHoje().length || itensSemDescontoHoje().length) ? <><b>Valendo agora:</b> {[...gruposDescontoMenorHoje().map(x => nomeGrupo(x.g) + ' com até ' + x.pct + '%'), ...gruposSemDescontoHoje().map(g => nomeGrupo(g) + ' sem desconto'), ...(itensSemDescontoHoje().length ? [itensSemDescontoHoje().length + ' item(ns) avulso(s) sem desconto'] : [])].join(' · ')}{bloqueioDesconto.ate ? ' — até ' + bloqueioDesconto.ate.split('-').reverse().join('/') : ' — até você desligar'}.</> : <b style={{ color: '#fbbf24' }}>Chave desligada (ou data vencida): tudo está com os 3% normais.</b>}</p>
+                                                <p className="text-[11px]" style={{ color: '#9a9aa6' }}>{(gruposMarcadosHoje().length || itensSemDescontoHoje().length) ? <><b>Valendo agora:</b> {resumoRegrasHoje().map(r => r.texto + (r.pct ? ' com até ' + r.pct + '%' : ' sem desconto')).join(' · ')}{bloqueioDesconto.ate ? ' — até ' + bloqueioDesconto.ate.split('-').reverse().join('/') : ' — até você desligar'}.</> : <b style={{ color: '#fbbf24' }}>Chave desligada (ou data vencida): tudo está com os 3% normais.</b>}</p>
                                             </div>
                                         </div>
                                     )}

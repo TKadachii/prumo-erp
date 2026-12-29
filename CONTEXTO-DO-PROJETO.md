@@ -1302,6 +1302,7 @@ Chegaram 336 produtos no lugar de ~756; quem não veio virou `ativo:false` e sum
 
 ## 🗂️ v2.83.0 (29/12/2026): categoria "Tudo" no Desconto por grupo
 - No `SeletorSemDesconto`, `escolherPctTudo(n)` põe o mesmo % em todos os grupos (menos 16/27/90, fixos) e tira os itens avulsos; 3% desmarca tudo.
+- v2.83.1: aviso e "Valendo agora" usam `resumoRegrasHoje()` (texto curto; nunca listar grupo por grupo).
 
 ## 🏷️ v2.82.0 (28/12/2026): Desconto por grupo (0/1/2/3%)
 - `system_data/bloqueio_desconto.descontos = { "80": 2 }`: limite do grupo que está em `grupos`. Sem número = 0%. Grupo fora de `grupos` = 3% normal. Só vale com `ativo` ligado e dentro de `ate`.

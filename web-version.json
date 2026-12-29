@@ -1,9 +1,9 @@
 {
-  "version": 318,
-  "versao": "2.83.0",
+  "version": 319,
+  "versao": "2.83.1",
   "data": "29/12/2026",
   "itens": [
-    "🗂️ Desconto por grupo: nova categoria “Tudo” no topo da lista, em ⚙️ Configurações. Marca todos os grupos juntos e escolhe 0%, 1%, 2% ou 3% de uma vez só"
+    "🏷️ O aviso de desconto agora é um resumo curto (ex.: “Todos os grupos: até 2% de desconto”) e o botão Entendi sempre aparece na tela"
   ],
   "acao": "Esta versão também muda o aplicativo do celular. Abra o app depois pra ele se atualizar."
 }
